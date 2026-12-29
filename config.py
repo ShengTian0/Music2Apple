@@ -8,10 +8,81 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+def _read_windows_data_dir() -> Path | None:
+    if os.name != "nt":
+        return None
+    try:
+        import winreg  # type: ignore[import-not-found]
+
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER, r"Software\163music2Apple", 0, winreg.KEY_READ
+        ) as key:
+            val, _ = winreg.QueryValueEx(key, "DataDir")
+            raw = str(val or "").strip()
+            if raw:
+                return Path(raw)
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+def _default_user_data_dir() -> Path:
+    if os.name == "nt":
+        appdata = os.getenv("APPDATA", "").strip()
+        base = Path(appdata) if appdata else Path.home() / "AppData" / "Roaming"
+        return base / "163music2Apple"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "163music2Apple"
+    xdg = os.getenv("XDG_CONFIG_HOME", "").strip()
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    return base / "163music2Apple"
+
+
+def _is_dir_writable(path: Path) -> bool:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        test_file = path / ".write_test"
+        test_file.write_text("ok", encoding="utf-8")
+        test_file.unlink()
+        return True
+    except OSError:
+        return False
+
+
 def get_app_dir() -> Path:
-    """返回可写数据目录（存放 .env、state.json、缓存文件）。"""
+    """返回可写数据/缓存目录（存放 .env、state.json、匹配与 Token 缓存）。
+
+    优先级：
+    1. 环境变量 APP_DATA_DIR
+    2. Windows 安装器写入的注册表 HKCU\\Software\\163music2Apple\\DataDir
+    3. 非打包源码模式 -> 项目根目录
+    4. 打包便携模式（同目录已有 .env 且可写） -> 可执行文件所在目录
+    5. 系统安装模式 -> 标准用户数据目录（%APPDATA% / Application Support / ~/.config）
+    """
+    env_dir = os.getenv("APP_DATA_DIR", "").strip()
+    if env_dir:
+        target = Path(env_dir).expanduser()
+        target.mkdir(parents=True, exist_ok=True)
+        return target
+
+    win_dir = _read_windows_data_dir()
+    if win_dir is not None:
+        win_dir.mkdir(parents=True, exist_ok=True)
+        return win_dir
+
     if getattr(sys, "frozen", False):
-        return Path(sys.executable).resolve().parent
+        exe_dir = Path(sys.executable).resolve().parent
+        # macOS .app bundle 或 Linux /opt / Windows Program Files 安装版均走用户目录
+        in_bundle_or_system = (
+            ".app/Contents/MacOS" in exe_dir.as_posix()
+            or exe_dir.as_posix().startswith(("/opt/", "/usr/"))
+        )
+        if not in_bundle_or_system and (exe_dir / ".env").exists() and _is_dir_writable(exe_dir):
+            return exe_dir
+        user_dir = _default_user_data_dir()
+        user_dir.mkdir(parents=True, exist_ok=True)
+        return user_dir
+
     return Path(__file__).resolve().parent
 
 

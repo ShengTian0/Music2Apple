@@ -78,8 +78,17 @@ uv pip install --python .venv/bin/python -r requirements-desktop.txt pyinstaller
 # 产物位于 dist/163music2Apple（Windows 为 dist/163music2Apple.exe）
 ```
 
-### 一次构建三端（GitHub Actions）
-PyInstaller 不支持跨平台交叉编译，项目已内置 [.github/workflows/build.yml](.github/workflows/build.yml)：推送到 GitHub 后在 Actions 页面手动触发（或推送 `v*` 标签），即可同时构建 **Ubuntu / Windows / macOS** 三个平台的可执行文件。
+### 一次构建三端安装包并发布 Release（GitHub Actions）
+已内置 [.github/workflows/build.yml](.github/workflows/build.yml)，推送 `v*` 版本标签（如 `v1.0.0`）即可自动构建并发布到 **GitHub Releases**：
+
+- **Windows**：`163music2Apple-<版本>-Setup-x64.exe`（Inno Setup 安装向导，支持**自定义安装路径**和**自定义数据/缓存路径**）+ 便携版 `.exe`
+- **Ubuntu / Debian**：`163music2Apple-<版本>-linux-x64.deb`（`sudo apt install ./xxx.deb`）+ 便携单文件
+- **macOS**：`163music2Apple-<版本>-macos.dmg`（拖入「应用程序」即可使用）
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
 
 ## 5. Linux 服务器每日自动运行（一键脚本）
 
