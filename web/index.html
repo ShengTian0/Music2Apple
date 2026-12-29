@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>163music2Apple · 控制台</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #18181b;
+      --muted: #64748b;
+      --border: #e5e7eb;
+      --accent: #e11d48;
+      --accent-hover: #be123c;
+      --accent-soft: #fff1f2;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --err: #dc2626;
+      --err-soft: #fef2f2;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --radius: 14px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(circle at 0% 0%, rgba(225, 29, 72, 0.06), transparent 36%),
+        radial-gradient(circle at 100% 0%, rgba(244, 63, 94, 0.05), transparent 32%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #e11d48, #fb7185);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.5px;
+      box-shadow: 0 6px 16px rgba(225, 29, 72, 0.25);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: -0.3px;
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .run-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      box-shadow: var(--shadow);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    .dot.ok { background: var(--ok); }
+    .dot.busy {
+      background: var(--accent);
+      animation: pulse 1.1s infinite ease-in-out;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 16px;
+      font-weight: 650;
+      word-break: break-word;
+    }
+
+    .stat-sub {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.err { background: var(--err-soft); color: var(--err); }
+    .badge.neutral { background: #f1f5f9; color: #475569; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .grid .card { margin-bottom: 0; }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 650;
+    }
+
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+
+    label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 550;
+      margin-bottom: 6px;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    input[type="time"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fafafa;
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+
+    textarea {
+      font-family: var(--mono);
+      resize: vertical;
+      min-height: 76px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .inline-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .link-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 2px 4px;
+      cursor: pointer;
+    }
+    .link-btn:hover { color: var(--text); }
+    .link-btn.danger:hover { color: var(--err); }
+
+    .actions-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn.soft {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: #fecdd3;
+    }
+    .btn.soft:hover:not(:disabled) { background: #ffe4e6; }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+    details.guide {
+      margin-top: 12px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: #334155;
+    }
+    details.guide summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+    }
+    details.guide ol {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+    details.guide li { margin-bottom: 4px; }
+
+    .filters {
+      display: inline-flex;
+      gap: 6px;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--accent-soft);
+      border-color: #fecdd3;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 360px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 600;
+      z-index: 1;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 26px 12px;
+      font-size: 13px;
+    }
+
+    .log-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+      height: 220px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-ERROR { color: #fca5a5; }
+    .log-WARNING { color: #fcd34d; }
+    .log-INFO { color: #e2e8f0; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #18181b;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.err { background: var(--err); }
+    .toast.ok { background: var(--ok); }
+
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      place-items: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .modal-mask.show { display: grid; }
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+    }
+
+    @media (max-width: 860px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+      .stats, .row-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">163</div>
+        <div>
+          <h1>163music2Apple 控制台</h1>
+          <p class="subtitle">网易云每日推荐 → Apple Music 固定歌单（先建新、再删旧，零残留）</p>
+        </div>
+      </div>
+      <div class="run-pill" id="runPill">
+        <span class="dot" id="runDot"></span>
+        <span id="runText">空闲</span>
+      </div>
+    </header>
+
+    <section class="stats">
+      <div class="stat-card">
+        <div class="stat-label">网易云音乐</div>
+        <div class="stat-value" id="statNcm">未检测</div>
+        <div class="stat-sub" id="statNcmSub">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Apple Music</div>
+        <div class="stat-value" id="statApple">未检测</div>
+        <div class="stat-sub" id="statAppleSub">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">上次同步</div>
+        <div class="stat-value" id="statLastSync">尚未同步</div>
+        <div class="stat-sub" id="statLastSyncSub">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">内置定时同步</div>
+        <div class="stat-value" id="statAuto">未开启</div>
+        <div class="stat-sub" id="statAutoSub">可配合系统 systemd / 计划任务</div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">凭证配置</h2>
+          <span class="badge neutral">仅保存于本地 .env</span>
+        </div>
+
+        <div class="field">
+          <label for="ncmCookie">
+            <span>NCM_COOKIE（网易云）</span>
+            <span class="hint" id="ncmStatusHint">未配置</span>
+          </label>
+          <textarea id="ncmCookie" placeholder="留空表示保持现有值；粘贴 MUSIC_U=... 或整段请求头 Cookie" autocomplete="off" spellcheck="false"></textarea>
+          <div class="inline-actions">
+            <button type="button" class="link-btn" onclick="toggleMask('ncmCookie', this)">隐藏/显示</button>
+            <button type="button" class="link-btn danger" onclick="clearSecret('ncm')">清空已保存</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="appleToken">
+            <span>APPLE_MEDIA_USER_TOKEN（Apple Music）</span>
+            <span class="hint" id="appleStatusHint">未配置</span>
+          </label>
+          <textarea id="appleToken" placeholder="留空表示保持现有值；粘贴 media-user-token 的值" autocomplete="off" spellcheck="false"></textarea>
+          <div class="inline-actions">
+            <button type="button" class="link-btn" onclick="toggleMask('appleToken', this)">隐藏/显示</button>
+            <button type="button" class="link-btn danger" onclick="clearSecret('apple')">清空已保存</button>
+          </div>
+        </div>
+
+        <details class="guide">
+          <summary>去哪里复制这两个值？（Chrome / Edge 中文界面）</summary>
+          <ol>
+            <li><strong>NCM_COOKIE</strong>：登录 <code>music.163.com</code> → 按 <code>F12</code> → 切到「应用程序」→「Cookie」→ <code>https://music.163.com</code> → 筛选 <code>MUSIC_U</code> 并复制值（约 150～300 字符），填写为 <code>MUSIC_U=你的值</code>。</li>
+            <li><strong>APPLE_MEDIA_USER_TOKEN</strong>：登录 <code>music.apple.com</code> → 按 <code>F12</code> → 切到「应用程序」→「Cookie」→ <code>https://music.apple.com</code> → 筛选 <code>media-user-token</code> 并复制值。</li>
+          </ol>
+        </details>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">同步与定时设置</h2>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="storefront">Apple Music 地区</label>
+            <select id="storefront">
+              <option value="cn">中国区 (cn)</option>
+              <option value="us">美区 (us)</option>
+              <option value="hk">港区 (hk)</option>
+              <option value="tw">台湾地区 (tw)</option>
+              <option value="jp">日区 (jp)</option>
+              <option value="sg">新加坡 (sg)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="playlistName">固定歌单名称</label>
+            <input type="text" id="playlistName" placeholder="网易云每日推荐">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="playlistDesc">歌单描述模板 <span class="hint">支持 {date}</span></label>
+          <input type="text" id="playlistDesc" placeholder="由网易云音乐每日推荐自动同步（更新时间：{date}）">
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="minScore">最低匹配分 (0~100)</label>
+            <input type="number" id="minScore" min="0" max="100" step="1" value="55">
+          </div>
+          <div class="field">
+            <label for="requestDelay">请求间隔 (秒)</label>
+            <input type="number" id="requestDelay" min="0" max="10" step="0.05" value="0.25">
+          </div>
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label class="toggle" style="margin-top: 22px;">
+              <input type="checkbox" id="autoEnabled">
+              <span>启用内置每日自动同步</span>
+            </label>
+          </div>
+          <div class="field">
+            <label for="autoTime">每日同步时间</label>
+            <input type="time" id="autoTime" value="06:10">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="webAccessToken">控制台访问口令（可选）<span class="hint" id="webTokenHint">公网/服务器建议设置</span></label>
+          <input type="password" id="webAccessToken" placeholder="留空不修改；设置后访问本页面需输入口令">
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="actions-bar">
+        <button class="btn primary" id="btnSave" onclick="saveConfig()">保存配置</button>
+        <button class="btn" id="btnCheck" onclick="startTask('check')">检测凭证</button>
+        <button class="btn soft" id="btnDryRun" onclick="startTask('dry_run')">试运行（预览匹配）</button>
+        <button class="btn primary" id="btnSync" onclick="startTask('sync')">立即同步</button>
+        <label class="toggle" style="margin-left: 6px;">
+          <input type="checkbox" id="forceSync">
+          <span>强制重建歌单</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">匹配明细</h2>
+        <div class="filters">
+          <button class="chip active" data-filter="all" onclick="setFilter('all', this)">全部</button>
+          <button class="chip" data-filter="ok" onclick="setFilter('ok', this)">已匹配</button>
+          <button class="chip" data-filter="miss" onclick="setFilter('miss', this)">未匹配</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:48px;">#</th>
+              <th>网易云日推</th>
+              <th>Apple Music 匹配</th>
+              <th style="width:86px;">分数</th>
+              <th style="width:86px;">状态</th>
+            </tr>
+          </thead>
+          <tbody id="matchBody">
+            <tr><td colspan="5" class="empty">点击「试运行」或「立即同步」后这里会显示每首歌的匹配结果</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">运行日志</h2>
+        <button class="btn" style="padding: 5px 12px; font-size: 12px;" onclick="clearLogs()">清空日志</button>
+      </div>
+      <div class="log-box" id="logBox">等待操作...</div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="modal-mask" id="authModal">
+    <div class="modal">
+      <h2 class="card-title" style="margin-bottom: 8px;">请输入控制台访问口令</h2>
+      <p class="hint" style="margin: 0 0 12px;">当前服务启用了 WEB_ACCESS_TOKEN 保护。</p>
+      <div class="field">
+        <input type="password" id="authInput" placeholder="输入访问口令" onkeydown="if(event.key==='Enter') submitAuth()">
+      </div>
+      <button class="btn primary" style="width:100%;" onclick="submitAuth()">进入控制台</button>
+    </div>
+  </div>
+
+  <script>
+    let accessToken = sessionStorage.getItem("n2a_token") || "";
+    let currentFilter = "all";
+    let lastMatchResults = [];
+    let pollTimer = null;
+    const maskedState = { ncmCookie: false, appleToken: false };
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    function showToast(msg, type = "") {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast show " + type;
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.className = "toast"; }, 2800);
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+      if (accessToken) headers["X-Access-Token"] = accessToken;
+      const resp = await fetch(url, Object.assign({}, options, { headers }));
+      if (resp.status === 401) {
+        document.getElementById("authModal").classList.add("show");
+        throw new Error("需要输入访问口令");
+      }
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || `请求失败 (${resp.status})`);
+      return data;
+    }
+
+    function toggleMask(id, btn) {
+      const el = document.getElementById(id);
+      maskedState[id] = !maskedState[id];
+      el.style.webkitTextSecurity = maskedState[id] ? "disc" : "none";
+      btn.textContent = maskedState[id] ? "显示内容" : "隐藏内容";
+    }
+
+    async function submitAuth() {
+      accessToken = document.getElementById("authInput").value.trim();
+      sessionStorage.setItem("n2a_token", accessToken);
+      document.getElementById("authModal").classList.remove("show");
+      await bootstrap();
+    }
+
+    function applyConfigToForm(cfg) {
+      document.getElementById("ncmStatusHint").innerHTML = cfg.has_ncm_cookie
+        ? `<span class="badge ok">已保存</span> ${escapeHtml(cfg.ncm_cookie_mask)}`
+        : `<span class="badge warn">未配置</span>`;
+      document.getElementById("appleStatusHint").innerHTML = cfg.has_apple_token
+        ? `<span class="badge ok">已保存</span> ${escapeHtml(cfg.apple_token_mask)}`
+        : `<span class="badge warn">未配置</span>`;
+      document.getElementById("webTokenHint").textContent = cfg.has_web_access_token
+        ? "已启用口令保护"
+        : "公网/服务器建议设置";
+
+      document.getElementById("storefront").value = cfg.apple_storefront || "cn";
+      document.getElementById("playlistName").value = cfg.apple_playlist_name || "网易云每日推荐";
+      document.getElementById("playlistDesc").value = cfg.apple_playlist_description || "";
+      document.getElementById("minScore").value = cfg.min_match_score ?? 55;
+      document.getElementById("requestDelay").value = cfg.request_delay ?? 0.25;
+      document.getElementById("autoEnabled").checked = Boolean(cfg.auto_sync_enabled);
+      document.getElementById("autoTime").value = cfg.auto_sync_time || "06:10";
+
+      const statAuto = document.getElementById("statAuto");
+      const statAutoSub = document.getElementById("statAutoSub");
+      if (cfg.auto_sync_enabled) {
+        statAuto.textContent = `每天 ${cfg.auto_sync_time}`;
+        statAutoSub.textContent = cfg.next_auto_run ? `下次：${cfg.next_auto_run}` : "等待触发";
+      } else {
+        statAuto.textContent = "未开启";
+        statAutoSub.textContent = "可开启内置定时或用 systemd";
+      }
+    }
+
+    async function loadConfig() {
+      const cfg = await apiFetch("/api/config");
+      applyConfigToForm(cfg);
+    }
+
+    async function saveConfig() {
+      const payload = {
+        ncm_cookie: document.getElementById("ncmCookie").value.trim(),
+        apple_media_user_token: document.getElementById("appleToken").value.trim(),
+        apple_storefront: document.getElementById("storefront").value,
+        apple_playlist_name: document.getElementById("playlistName").value.trim(),
+        apple_playlist_description: document.getElementById("playlistDesc").value.trim(),
+        min_match_score: Number(document.getElementById("minScore").value),
+        request_delay: Number(document.getElementById("requestDelay").value),
+        auto_sync_enabled: document.getElementById("autoEnabled").checked,
+        auto_sync_time: document.getElementById("autoTime").value,
+        web_access_token: document.getElementById("webAccessToken").value.trim(),
+      };
+      try {
+        const res = await apiFetch("/api/config", { method: "POST", body: JSON.stringify(payload) });
+        document.getElementById("ncmCookie").value = "";
+        document.getElementById("appleToken").value = "";
+        if (payload.web_access_token) {
+          accessToken = payload.web_access_token;
+          sessionStorage.setItem("n2a_token", accessToken);
+        }
+        document.getElementById("webAccessToken").value = "";
+        applyConfigToForm(res.config);
+        showToast("配置已保存到 .env", "ok");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function clearSecret(which) {
+      const label = which === "ncm" ? "NCM_COOKIE" : "APPLE_MEDIA_USER_TOKEN";
+      if (!confirm(`确定要清空已保存的 ${label} 吗？`)) return;
+      const body = which === "ncm" ? { clear_ncm_cookie: true } : { clear_apple_token: true };
+      try {
+        const res = await apiFetch("/api/config", { method: "POST", body: JSON.stringify(body) });
+        applyConfigToForm(res.config);
+        showToast(`已清空 ${label}`, "ok");
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function startTask(action) {
+      try {
+        if (action === "check") {
+          await apiFetch("/api/check", { method: "POST", body: "{}" });
+          showToast("开始检测凭证...");
+        } else {
+          const dryRun = action === "dry_run";
+          const force = document.getElementById("forceSync").checked;
+          await apiFetch("/api/sync", {
+            method: "POST",
+            body: JSON.stringify({ dry_run: dryRun, force }),
+          });
+          showToast(dryRun ? "开始试运行匹配..." : "开始同步到 Apple Music...");
+        }
+        await pollStatus();
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    async function clearLogs() {
+      try {
+        await apiFetch("/api/logs/clear", { method: "POST", body: "{}" });
+        await pollStatus();
+      } catch (err) {
+        showToast(err.message, "err");
+      }
+    }
+
+    function setFilter(filter, btn) {
+      currentFilter = filter;
+      document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      renderMatchTable(lastMatchResults);
+    }
+
+    function renderMatchTable(items) {
+      const body = document.getElementById("matchBody");
+      const filtered = (items || []).filter((it) => {
+        if (currentFilter === "ok") return it.matched;
+        if (currentFilter === "miss") return !it.matched;
+        return true;
+      });
+      if (!filtered.length) {
+        body.innerHTML = `<tr><td colspan="5" class="empty">暂无符合筛选条件的记录</td></tr>`;
+        return;
+      }
+      body.innerHTML = filtered.map((it) => {
+        const appleCell = it.matched
+          ? `${escapeHtml(it.apple_name)} <span class="hint">- ${escapeHtml(it.apple_artist)}</span>`
+          : `<span class="hint">${escapeHtml(it.note || "无匹配")}</span>`;
+        const badgeCls = it.matched ? (it.score >= 85 ? "ok" : "warn") : "err";
+        const statusText = it.matched ? (it.from_cache ? "缓存命中" : "已匹配") : "未匹配";
+        return `<tr>
+          <td>${it.index}</td>
+          <td><strong>${escapeHtml(it.source_name)}</strong><br><span class="hint">${escapeHtml(it.source_artist)}</span></td>
+          <td>${appleCell}</td>
+          <td>${Number(it.score).toFixed(1)}</td>
+          <td><span class="badge ${badgeCls}">${statusText}</span></td>
+        </tr>`;
+      }).join("");
+    }
+
+    function applyStatus(st) {
+      const dot = document.getElementById("runDot");
+      const runText = document.getElementById("runText");
+      const actionMap = { check: "检测凭证中...", dry_run: "试运行匹配中...", sync: "同步中...", auto_sync: "定时同步中..." };
+      if (st.running) {
+        dot.className = "dot busy";
+        runText.textContent = actionMap[st.current_action] || "运行中...";
+      } else if (st.last_error) {
+        dot.className = "dot";
+        runText.textContent = "上次任务失败";
+      } else {
+        dot.className = "dot ok";
+        runText.textContent = "空闲";
+      }
+
+      ["btnCheck", "btnDryRun", "btnSync"].forEach((id) => {
+        document.getElementById(id).disabled = st.running;
+      });
+
+      if (st.last_check) {
+        const n = st.last_check.netease;
+        const a = st.last_check.apple;
+        document.getElementById("statNcm").innerHTML = n.ok
+          ? `<span class="badge ok">正常</span> ${escapeHtml(n.nickname)}`
+          : `<span class="badge err">异常</span>`;
+        document.getElementById("statNcmSub").textContent = n.ok ? `UID: ${n.user_id}` : n.message;
+
+        document.getElementById("statApple").innerHTML = a.ok
+          ? `<span class="badge ok">正常</span> ${a.playlist_count} 个歌单`
+          : `<span class="badge err">异常</span>`;
+        document.getElementById("statAppleSub").textContent = a.ok ? a.message : a.message;
+      }
+
+      if (st.state && st.state.updated_at) {
+        document.getElementById("statLastSync").textContent =
+          `${st.state.matched_count || 0} / ${st.state.source_count || 0} 首`;
+        document.getElementById("statLastSyncSub").textContent =
+          `${st.state.updated_at.replace("T", " ")} · ${st.state.playlist_name || ""}`;
+      }
+
+      if (st.last_sync_report && Array.isArray(st.last_sync_report.results) && st.last_sync_report.results.length) {
+        lastMatchResults = st.last_sync_report.results;
+        renderMatchTable(lastMatchResults);
+      }
+
+      const logBox = document.getElementById("logBox");
+      if (st.logs && st.logs.length) {
+        const atBottom = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 40;
+        logBox.innerHTML = st.logs
+          .map((l) => `<div class="log-${escapeHtml(l.level)}">${escapeHtml(l.text)}</div>`)
+          .join("");
+        if (atBottom) logBox.scrollTop = logBox.scrollHeight;
+      } else {
+        logBox.textContent = "等待操作...";
+      }
+    }
+
+    async function pollStatus() {
+      try {
+        const st = await apiFetch("/api/status");
+        applyStatus(st);
+      } catch (err) {
+        if (!String(err.message).includes("访问口令")) {
+          console.warn(err);
+        }
+      }
+    }
+
+    async function bootstrap() {
+      try {
+        await loadConfig();
+        await pollStatus();
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(pollStatus, 1500);
+      } catch (err) {
+        console.warn(err);
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

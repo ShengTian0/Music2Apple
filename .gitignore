@@ -1,0 +1,13 @@
+.env
+.venv/
+.vscode/
+__pycache__/
+*.pyc
+state.json
+match_cache.json
+dev_token_cache.json
+*.log
+.pytest_cache/
+build/
+dist/
+*.spec

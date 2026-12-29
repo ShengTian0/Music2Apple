@@ -1,0 +1,12 @@
+[Unit]
+Description=Run NetEase -> Apple Music Daily Sync at 06:10 every day
+
+[Timer]
+# 网易云日推通常 06:00（UTC+8）刷新，06:10 执行避免整点延迟
+OnCalendar=*-*-* 06:10:00
+RandomizedDelaySec=120
+Persistent=true
+Unit=netease2apple.service
+
+[Install]
+WantedBy=timers.target

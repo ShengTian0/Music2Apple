@@ -1,0 +1,13 @@
+[Unit]
+Description=Sync NetEase Cloud Music Daily Recommend to Apple Music
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# 按服务器实际部署路径修改以下两行
+WorkingDirectory=/opt/163music2Apple
+ExecStart=/opt/163music2Apple/.venv/bin/python /opt/163music2Apple/sync.py
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=300
