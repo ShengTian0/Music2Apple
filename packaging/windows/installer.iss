@@ -2,7 +2,7 @@
 ; Supports choosing BOTH the program installation path AND the data/cache path.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.0.1"
 #endif
 
 [Setup]

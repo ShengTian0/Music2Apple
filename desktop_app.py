@@ -58,7 +58,7 @@ from sync import (
 logger = logging.getLogger("netease2apple.desktop")
 
 APP_NAME = "163music2Apple"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 APP_AUTHOR = "ShengTian0"
 APP_REPO_URL = "https://github.com/ShengTian0/163music2Apple"
 APP_LICENSE = "GNU GPL-3.0"
@@ -175,19 +175,6 @@ QLineEdit:focus {
     background: #ffffff;
     border: 1px solid #e11d48;
 }
-QComboBox, QSpinBox, QDoubleSpinBox, QTimeEdit {
-    min-height: 30px;
-    color: #18181b;
-}
-QComboBox QAbstractItemView {
-    background: #ffffff;
-    color: #18181b;
-    border: 1px solid #d1d5db;
-    selection-background-color: #fff1f2;
-    selection-color: #be123c;
-    outline: none;
-    padding: 4px;
-}
 QPushButton {
     background: #ffffff;
     border: 1px solid #d1d5db;
@@ -274,6 +261,96 @@ QTextEdit#logBox {
     font-size: 12px;
 }
 """
+
+
+def build_app_qss() -> str:
+    """构建样式表，自动注入 assets/ 下的矢量箭头路径（兼容源码与 PyInstaller 打包）。"""
+    down_png = (RESOURCE_ROOT / "assets" / "chevron_down.png").as_posix()
+    up_png = (RESOURCE_ROOT / "assets" / "chevron_up.png").as_posix()
+    controls_qss = f"""
+QComboBox, QSpinBox, QDoubleSpinBox, QTimeEdit {{
+    background: #fafafa;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    padding: 5px 10px;
+    padding-right: 28px;
+    min-height: 22px;
+    color: #18181b;
+}}
+QComboBox:hover, QSpinBox:hover, QDoubleSpinBox:hover, QTimeEdit:hover {{
+    background: #ffffff;
+    border-color: #9ca3af;
+}}
+QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QTimeEdit:focus, QComboBox:on {{
+    background: #ffffff;
+    border-color: #e11d48;
+}}
+QComboBox::drop-down {{
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 26px;
+    border: none;
+    border-top-right-radius: 8px;
+    border-bottom-right-radius: 8px;
+    background: transparent;
+}}
+QComboBox::down-arrow {{
+    image: url("{down_png}");
+    width: 12px;
+    height: 12px;
+}}
+QComboBox QAbstractItemView {{
+    background: #ffffff;
+    color: #18181b;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 4px;
+    outline: none;
+    selection-background-color: #fff1f2;
+    selection-color: #be123c;
+}}
+QComboBox QAbstractItemView::item {{
+    padding: 6px 10px;
+    border-radius: 6px;
+    min-height: 24px;
+}}
+QComboBox QAbstractItemView::item:hover,
+QComboBox QAbstractItemView::item:selected {{
+    background: #fff1f2;
+    color: #be123c;
+}}
+QSpinBox::up-button, QDoubleSpinBox::up-button, QTimeEdit::up-button {{
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 22px;
+    border: none;
+    border-top-right-radius: 8px;
+    background: transparent;
+}}
+QSpinBox::down-button, QDoubleSpinBox::down-button, QTimeEdit::down-button {{
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 22px;
+    border: none;
+    border-bottom-right-radius: 8px;
+    background: transparent;
+}}
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QTimeEdit::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover, QTimeEdit::down-button:hover {{
+    background: #fff1f2;
+}}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QTimeEdit::up-arrow {{
+    image: url("{up_png}");
+    width: 10px;
+    height: 10px;
+}}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QTimeEdit::down-arrow {{
+    image: url("{down_png}");
+    width: 10px;
+    height: 10px;
+}}
+"""
+    return APP_QSS + controls_qss
 
 
 def build_light_palette() -> QPalette:
@@ -552,12 +629,30 @@ class MainWindow(QMainWindow):
         self._setup_scheduler()
         self._load_config_into_ui()
         self._refresh_state_card()
-        # 每次打开应用后自动检测一次凭证（延迟启动避免阻塞首屏绘制）
+        # 每次打开应用后自动检测一次凭证；首次使用未配置时给出明确提示
         QTimer.singleShot(800, self._auto_check_credentials)
+
+    def _update_unconfigured_cards(self, cfg: Config) -> None:
+        if not cfg.ncm_cookie:
+            self.card_ncm.set_data("未配置", "首次使用请先配置账号凭证", "#d97706")
+        if not cfg.apple_media_user_token:
+            self.card_apple.set_data("未配置", "首次使用请先配置账号凭证", "#d97706")
 
     def _auto_check_credentials(self) -> None:
         cfg = load_config(override=True)
+        self._update_unconfigured_cards(cfg)
         if not cfg.ncm_cookie and not cfg.apple_media_user_token:
+            logger.info("首次使用，请先通过顶部「设置 → 凭证配置...」配置账号凭证。")
+            if not getattr(self, "_skip_first_run_prompt", False):
+                reply = QMessageBox.question(
+                    self,
+                    "欢迎使用 163music2Apple",
+                    "第一次使用请先配置账号凭证（网易云 NCM_COOKIE 与 Apple Music media-user-token）。\n\n是否现在打开「凭证配置」？",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.Yes,
+                )
+                if reply == QMessageBox.StandardButton.Yes:
+                    self._open_credentials_dialog()
             return
         if _is_thread_running(self._worker):
             return
@@ -834,8 +929,18 @@ class MainWindow(QMainWindow):
         t.setObjectName("cardTitle")
         hdr.addWidget(t)
         hdr.addStretch(1)
-        btn_guide = QPushButton("获取教程 ?")
-        btn_guide.setObjectName("linkBtn")
+        btn_guide = QPushButton("? 获取教程")
+        btn_guide.setObjectName("soft")
+        btn_guide.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_guide.setStyleSheet(
+            "QPushButton#soft {"
+            "  background: #fff1f2; color: #e11d48; border: 1.5px solid #fb7185;"
+            "  border-radius: 14px; padding: 5px 14px; font-size: 12.5px; font-weight: 700;"
+            "}"
+            "QPushButton#soft:hover {"
+            "  background: #e11d48; color: #ffffff; border-color: #e11d48;"
+            "}"
+        )
         btn_guide.clicked.connect(self._show_credential_guide)
         hdr.addWidget(btn_guide)
         layout.addLayout(hdr)
@@ -981,11 +1086,17 @@ class MainWindow(QMainWindow):
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
 
-        grid.addWidget(QLabel("Apple Music 地区"), 0, 0)
+        region_row = QHBoxLayout()
+        region_row.setSpacing(8)
         self.cmb_storefront = QComboBox()
         for label, code in STOREFRONTS:
             self.cmb_storefront.addItem(label, code)
-        grid.addWidget(self.cmb_storefront, 0, 1)
+        region_hint = QLabel("（建议保持默认）")
+        region_hint.setObjectName("hint")
+        region_row.addWidget(self.cmb_storefront, 1)
+        region_row.addWidget(region_hint)
+        grid.addWidget(QLabel("Apple Music 地区"), 0, 0)
+        grid.addLayout(region_row, 0, 1)
 
         grid.addWidget(QLabel("固定歌单名称"), 0, 2)
         self.txt_playlist = QLineEdit()
@@ -999,15 +1110,21 @@ class MainWindow(QMainWindow):
         param_row = QHBoxLayout()
         self.spn_score = QSpinBox()
         self.spn_score.setRange(0, 100)
+        self.spn_score.setMinimumWidth(68)
         self.spn_delay = QDoubleSpinBox()
         self.spn_delay.setRange(0.0, 10.0)
         self.spn_delay.setSingleStep(0.05)
         self.spn_delay.setDecimals(2)
+        self.spn_delay.setMinimumWidth(84)
         param_row.addWidget(QLabel("最低分"))
         param_row.addWidget(self.spn_score)
-        param_row.addSpacing(12)
+        param_row.addSpacing(10)
         param_row.addWidget(QLabel("间隔(秒)"))
         param_row.addWidget(self.spn_delay)
+        param_hint = QLabel("（建议保持默认）")
+        param_hint.setObjectName("hint")
+        param_row.addSpacing(4)
+        param_row.addWidget(param_hint)
         param_row.addStretch(1)
         grid.addWidget(QLabel("匹配与限速"), 2, 0)
         grid.addLayout(param_row, 2, 1)
@@ -1017,6 +1134,7 @@ class MainWindow(QMainWindow):
         self.chk_auto.toggled.connect(self._on_auto_setting_changed)
         self.time_auto = QTimeEdit()
         self.time_auto.setDisplayFormat("HH:mm")
+        self.time_auto.setMinimumWidth(88)
         self.time_auto.timeChanged.connect(self._on_auto_setting_changed)
         auto_row.addWidget(self.chk_auto)
         auto_row.addWidget(self.time_auto)
@@ -1326,6 +1444,7 @@ class MainWindow(QMainWindow):
             parsed_time = QTime.fromString(cfg.auto_sync_time, "HH:mm")
             self.time_auto.setTime(parsed_time if parsed_time.isValid() else QTime(6, 10))
             self.chk_autostart.setChecked(is_desktop_autostart_enabled())
+            self._update_unconfigured_cards(cfg)
             self._refresh_auto_card(cfg)
         finally:
             self._loading_ui = False
@@ -1497,8 +1616,14 @@ class MainWindow(QMainWindow):
         }
         self._set_busy(True, labels.get(action, "运行中..."))
         if action == "check":
-            self.card_ncm.set_data("检测中...", "正在验证网易云 Cookie", "#64748b")
-            self.card_apple.set_data("检测中...", "正在验证 Apple Music Token", "#64748b")
+            if cfg.ncm_cookie:
+                self.card_ncm.set_data("检测中...", "正在验证网易云 Cookie", "#64748b")
+            else:
+                self.card_ncm.set_data("未配置", "首次使用请先配置账号凭证", "#d97706")
+            if cfg.apple_media_user_token:
+                self.card_apple.set_data("检测中...", "正在验证 Apple Music Token", "#64748b")
+            else:
+                self.card_apple.set_data("未配置", "首次使用请先配置账号凭证", "#d97706")
         elif action in ("dry_run", "sync", "auto_sync", "import_dry_run", "import_playlist"):
             self.tabs.setCurrentIndex(3)
 
@@ -1661,7 +1786,7 @@ def main() -> int:
     app.setApplicationName("163music2Apple")
     app.setStyle("Fusion")
     app.setPalette(build_light_palette())
-    app.setStyleSheet(APP_QSS)
+    app.setStyleSheet(build_app_qss())
     win = MainWindow()
     if not minimized or not (win.tray and win.tray.isVisible()):
         win.show()
