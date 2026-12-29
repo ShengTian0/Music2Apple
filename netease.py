@@ -177,7 +177,7 @@ def _weapi_post(
 
 def create_qr_login_key() -> str:
     """申请网易云二维码登录 unikey。"""
-    payload = _weapi_post("/weapi/login/qrcode/unikey", "", {"type": 1})
+    payload = _weapi_post("/weapi/login/qrcode/unikey", "", {"type": 1}, timeout=8)
     key = str(payload.get("unikey") or "").strip()
     if payload.get("code") != 200 or not key:
         raise NetEaseAPIError(f"获取网易云登录二维码失败: {payload}")
@@ -212,6 +212,7 @@ def check_qr_login(key: str) -> tuple[int, str, str]:
         "/weapi/login/qrcode/client/login",
         "",
         {"type": 1, "key": key},
+        timeout=6,
     )
     data = resp.json()
     code = int(data.get("code") or 0)

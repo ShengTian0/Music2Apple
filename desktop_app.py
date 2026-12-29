@@ -520,6 +520,22 @@ class QrCodeWidget(QWidget):
         painter.end()
 
 
+_ACTIVE_THREADS: set[QThread] = set()
+
+
+def _track_thread(thread: QThread) -> None:
+    """保持运行中的 QThread 引用，防止被 Python GC 提前销毁触发进程崩溃。"""
+    if thread in _ACTIVE_THREADS:
+        return
+    _ACTIVE_THREADS.add(thread)
+
+    def _cleanup() -> None:
+        _ACTIVE_THREADS.discard(thread)
+        thread.deleteLater()
+
+    thread.finished.connect(_cleanup)
+
+
 class QrPollWorker(QThread):
     status_ready = Signal(int, str, str)
     poll_error = Signal(str)
@@ -558,6 +574,7 @@ class NetEaseQrLoginDialog(QDialog):
         self.setFixedSize(330, 390)
         self.setPalette(build_light_palette())
         self._key = ""
+        self._closed = False
         self._key_worker: QrKeyWorker | None = None
         self._poll_worker: QrPollWorker | None = None
 
@@ -596,6 +613,8 @@ class NetEaseQrLoginDialog(QDialog):
         QTimer.singleShot(50, self._request_new_key)
 
     def _request_new_key(self) -> None:
+        if self._closed:
+            return
         self._poll_timer.stop()
         self._key = ""
         self.qr_widget.clear_qr()
@@ -604,12 +623,15 @@ class NetEaseQrLoginDialog(QDialog):
         self.lbl_status.setStyleSheet("color: #64748b; font-size: 12px;")
 
         worker = QrKeyWorker()
+        _track_thread(worker)
         worker.key_ready.connect(self._on_key_ready)
         worker.failed.connect(self._on_key_failed)
         self._key_worker = worker
         worker.start()
 
     def _on_key_ready(self, key: str) -> None:
+        if self._closed:
+            return
         self._key = key
         try:
             self.qr_widget.set_text(qr_login_url(key))
@@ -621,22 +643,27 @@ class NetEaseQrLoginDialog(QDialog):
         self._poll_timer.start()
 
     def _on_key_failed(self, error: str) -> None:
+        if self._closed:
+            return
         self.btn_refresh.setEnabled(True)
         self.lbl_status.setText(f"获取二维码失败：{error}")
         self.lbl_status.setStyleSheet("color: #dc2626; font-size: 12px;")
 
     def _poll_once(self) -> None:
-        if not self._key:
+        if self._closed or not self._key:
             return
         if self._poll_worker is not None and self._poll_worker.isRunning():
             return
         worker = QrPollWorker(self._key)
+        _track_thread(worker)
         worker.status_ready.connect(self._on_poll_status)
         worker.poll_error.connect(self._on_poll_error)
         self._poll_worker = worker
         worker.start()
 
     def _on_poll_status(self, code: int, msg: str, cookie_str: str) -> None:
+        if self._closed:
+            return
         if code == 801:
             self.lbl_status.setText("等待扫码...")
             self.lbl_status.setStyleSheet("color: #64748b; font-size: 12px;")
@@ -659,11 +686,33 @@ class NetEaseQrLoginDialog(QDialog):
             self.lbl_status.setText(msg)
 
     def _on_poll_error(self, err: str) -> None:
+        if self._closed:
+            return
         self.lbl_status.setText(f"网络波动，稍后自动重试：{err[:40]}")
         self.lbl_status.setStyleSheet("color: #d97706; font-size: 12px;")
 
     def done(self, result: int) -> None:
+        self._closed = True
         self._poll_timer.stop()
+        # 仅断开弹窗自身槽函数，保留 finished -> _cleanup 以便线程自然结束后安全释放
+        if self._key_worker is not None:
+            for sig, slot in (
+                (self._key_worker.key_ready, self._on_key_ready),
+                (self._key_worker.failed, self._on_key_failed),
+            ):
+                try:
+                    sig.disconnect(slot)
+                except (RuntimeError, TypeError):
+                    pass
+        if self._poll_worker is not None:
+            for sig, slot in (
+                (self._poll_worker.status_ready, self._on_poll_status),
+                (self._poll_worker.poll_error, self._on_poll_error),
+            ):
+                try:
+                    sig.disconnect(slot)
+                except (RuntimeError, TypeError):
+                    pass
         super().done(result)
 
 
@@ -1355,6 +1404,9 @@ class MainWindow(QMainWindow):
             )
             return
         logging.getLogger().removeHandler(self._log_handler)
+        for thread in list(_ACTIVE_THREADS):
+            if thread.isRunning():
+                thread.wait(500)
         super().closeEvent(event)
 
     def _setup_scheduler(self) -> None:
@@ -1651,6 +1703,7 @@ class MainWindow(QMainWindow):
             target_name=target_name,
             replace_existing=replace_existing,
         )
+        _track_thread(worker)
         worker.finished_ok.connect(self._on_task_ok)
         worker.failed.connect(self._on_task_failed)
         self._worker = worker
