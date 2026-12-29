@@ -747,7 +747,7 @@ class MainWindow(QMainWindow):
         title_box.setSpacing(1)
         lbl_t = QLabel("163music2Apple 桌面端")
         lbl_t.setObjectName("title")
-        lbl_sub = QLabel("网易云每日推荐 → Apple Music 固定歌单（本地运行 · 无 Web 服务 · 先建新再删旧）")
+        lbl_sub = QLabel("网易云每日推荐 → Apple Music 固定歌单")
         lbl_sub.setObjectName("subtitle")
         title_box.addWidget(lbl_t)
         title_box.addWidget(lbl_sub)
