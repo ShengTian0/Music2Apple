@@ -914,10 +914,7 @@ class MainWindow(QMainWindow):
         info_grid.setColumnStretch(1, 1)
         layout.addWidget(info_card)
 
-        note = QLabel(
-            "说明：本工具仅在本地调用接口，不会上传你的 Cookie 或 Token。开源项目仅供学习交流。\n"
-            "如有帮助到你，欢迎点个 Star！"
-        )
+        note = QLabel("说明：本工具仅在本地调用接口，不会上传你的 Cookie 或 Token。开源项目仅供学习交流。")
         note.setObjectName("hint")
         note.setWordWrap(True)
         layout.addWidget(note)
