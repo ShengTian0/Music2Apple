@@ -1046,12 +1046,11 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self._build_log_tab(), "运行日志")
         main_layout.addWidget(self.tabs, 1)
 
-    def _build_credentials_card(self) -> QFrame:
-        card = QFrame()
-        card.setObjectName("card")
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(16, 14, 16, 14)
-        layout.setSpacing(10)
+    def _build_credentials_card(self) -> QWidget:
+        wrapper = QWidget()
+        layout = QVBoxLayout(wrapper)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
 
         hdr = QHBoxLayout()
         t = QLabel("凭证配置")
@@ -1064,24 +1063,41 @@ class MainWindow(QMainWindow):
         hdr.addWidget(btn_guide)
         layout.addLayout(hdr)
 
-        # NCM_COOKIE
-        ncm_top = QHBoxLayout()
-        ncm_top.addWidget(QLabel("NCM_COOKIE（网易云）"))
-        ncm_top.addStretch(1)
+        # ── 区块 1：网易云音乐（浅红底色 + 品牌红边框）──
+        ncm_box = QFrame()
+        ncm_box.setObjectName("ncmBox")
+        ncm_box.setStyleSheet(
+            "QFrame#ncmBox { background: #fff5f6; border: 1px solid #fecdd3; border-radius: 12px; }"
+        )
+        ncm_layout = QVBoxLayout(ncm_box)
+        ncm_layout.setContentsMargins(14, 12, 14, 12)
+        ncm_layout.setSpacing(8)
+
+        ncm_hdr = QHBoxLayout()
+        ncm_badge = QLabel("网易云")
+        ncm_badge.setStyleSheet(
+            "background: #e11d48; color: #ffffff; border-radius: 5px;"
+            "padding: 2px 7px; font-size: 11px; font-weight: 700;"
+        )
+        ncm_title = QLabel("网易云音乐（NCM_COOKIE）")
+        ncm_title.setStyleSheet("font-weight: 700; color: #881337; background: transparent;")
         self.lbl_ncm_hint = QLabel("未配置")
         self.lbl_ncm_hint.setObjectName("hint")
-        ncm_top.addWidget(self.lbl_ncm_hint)
-        layout.addLayout(ncm_top)
+        ncm_hdr.addWidget(ncm_badge)
+        ncm_hdr.addWidget(ncm_title)
+        ncm_hdr.addStretch(1)
+        ncm_hdr.addWidget(self.lbl_ncm_hint)
+        ncm_layout.addLayout(ncm_hdr)
 
         self.txt_ncm = QLineEdit()
         self.txt_ncm.setEchoMode(QLineEdit.EchoMode.Password)
         self.txt_ncm.setPlaceholderText("留空保持现有值；粘贴 MUSIC_U=... 或整段 Cookie")
-        layout.addWidget(self.txt_ncm)
+        ncm_layout.addWidget(self.txt_ncm)
 
         ncm_ops = QHBoxLayout()
         btn_ncm_qr = QPushButton("扫码登录获取")
-        btn_ncm_qr.setObjectName("soft")
-        btn_ncm_qr.setStyleSheet("padding: 4px 10px; font-size: 12px;")
+        btn_ncm_qr.setObjectName("primary")
+        btn_ncm_qr.setStyleSheet("padding: 5px 12px; font-size: 12px;")
         btn_ncm_qr.clicked.connect(self._open_ncm_qr_login)
         btn_ncm_eye = QPushButton("显示/隐藏")
         btn_ncm_eye.setObjectName("linkBtn")
@@ -1094,25 +1110,43 @@ class MainWindow(QMainWindow):
         ncm_ops.addWidget(btn_ncm_eye)
         ncm_ops.addWidget(btn_ncm_clr)
         ncm_ops.addStretch(1)
-        layout.addLayout(ncm_ops)
+        ncm_layout.addLayout(ncm_ops)
+        layout.addWidget(ncm_box)
 
-        # APPLE_MEDIA_USER_TOKEN
-        ap_top = QHBoxLayout()
-        ap_top.addWidget(QLabel("APPLE_MEDIA_USER_TOKEN（Apple Music）"))
-        ap_top.addStretch(1)
+        # ── 区块 2：Apple Music（浅灰蓝底色 + 品牌紫灰边框）──
+        ap_box = QFrame()
+        ap_box.setObjectName("appleBox")
+        ap_box.setStyleSheet(
+            "QFrame#appleBox { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 12px; }"
+        )
+        ap_layout = QVBoxLayout(ap_box)
+        ap_layout.setContentsMargins(14, 12, 14, 12)
+        ap_layout.setSpacing(8)
+
+        ap_hdr = QHBoxLayout()
+        ap_badge = QLabel("Apple")
+        ap_badge.setStyleSheet(
+            "background: #1e293b; color: #ffffff; border-radius: 5px;"
+            "padding: 2px 7px; font-size: 11px; font-weight: 700;"
+        )
+        ap_title = QLabel("Apple Music（media-user-token）")
+        ap_title.setStyleSheet("font-weight: 700; color: #0f172a; background: transparent;")
         self.lbl_apple_hint = QLabel("未配置")
         self.lbl_apple_hint.setObjectName("hint")
-        ap_top.addWidget(self.lbl_apple_hint)
-        layout.addLayout(ap_top)
+        ap_hdr.addWidget(ap_badge)
+        ap_hdr.addWidget(ap_title)
+        ap_hdr.addStretch(1)
+        ap_hdr.addWidget(self.lbl_apple_hint)
+        ap_layout.addLayout(ap_hdr)
 
         self.txt_apple = QLineEdit()
         self.txt_apple.setEchoMode(QLineEdit.EchoMode.Password)
         self.txt_apple.setPlaceholderText("留空保持现有值；粘贴 media-user-token 的值")
-        layout.addWidget(self.txt_apple)
+        ap_layout.addWidget(self.txt_apple)
 
         ap_ops = QHBoxLayout()
         btn_ap_open = QPushButton("打开 Apple Music")
-        btn_ap_open.setObjectName("linkBtn")
+        btn_ap_open.setStyleSheet("padding: 5px 12px; font-size: 12px;")
         btn_ap_open.clicked.connect(
             lambda: QDesktopServices.openUrl(QUrl("https://music.apple.com"))
         )
@@ -1123,10 +1157,11 @@ class MainWindow(QMainWindow):
         btn_ap_clr.setObjectName("linkBtn")
         btn_ap_clr.clicked.connect(lambda: self._clear_secret("apple"))
         ap_ops.addWidget(btn_ap_open)
+        ap_ops.addSpacing(4)
         ap_ops.addWidget(btn_ap_eye)
         ap_ops.addWidget(btn_ap_clr)
         ap_ops.addStretch(1)
-        layout.addLayout(ap_ops)
+        ap_layout.addLayout(ap_ops)
 
         apple_note = QLabel(
             "说明：Apple ID 登录存在严格风控与双重验证，暂不支持自动登录，"
@@ -1134,14 +1169,14 @@ class MainWindow(QMainWindow):
         )
         apple_note.setObjectName("hint")
         apple_note.setWordWrap(True)
-        layout.addWidget(apple_note)
+        ap_layout.addWidget(apple_note)
+        layout.addWidget(ap_box)
 
         note = QLabel("提示：凭证仅保存到程序同目录的 .env 文件（POSIX 权限 0600），不会上传。")
         note.setObjectName("hint")
         note.setWordWrap(True)
         layout.addWidget(note)
-        layout.addStretch(1)
-        return card
+        return wrapper
 
     def _open_ncm_qr_login(self) -> None:
         dlg = NetEaseQrLoginDialog(self)
