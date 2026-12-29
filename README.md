@@ -113,7 +113,27 @@ bash deploy/install_timer.sh --remove
 
 > 桌面版（`desktop_app.py`）和 Web 版（`web_app.py`）也内置了同样的每日调度器：支持**开机/唤醒后错过时间自动补跑**与**网络失败 5 分钟退避重试（最多 3 次）**。
 
-## 6. 注意事项
+## 6. macOS 安装提示「无法验证开发者 / 无法验证是否包含恶意软件」
+
+因为本项目是免费开源工具，未使用付费的 Apple Developer ID 证书进行签名与公证（Notarization），macOS 的 Gatekeeper 安全机制会对从网络下载的 `.dmg` / `.app` 默认拦截。按下面**任一方式**放行一次即可（之后不会再提示）：
+
+### 方式一：终端一键解除隔离属性（最快捷，推荐）
+先把 `163music2Apple.app` 拖进「应用程序」目录，然后打开「终端」执行：
+
+```bash
+xattr -rd com.apple.quarantine /Applications/163music2Apple.app
+```
+
+> 若提示权限不足，前面加上 `sudo` 再执行一次。
+
+### 方式二：图形界面放行（无需敲命令）
+1. 首次打开弹出警告时，点击 **「完成」**（**不要**点「移到废纸篓」）。
+2. 打开 **「系统设置」→「隐私与安全性」**。
+3. 向下滚动到「安全性」区域，找到关于 `163music2Apple` 的提示，点击 **「仍要打开」** 并输入开机密码确认。
+
+> 注：macOS 14 及更早版本也可在「应用程序」中按住 `Control` 键（或右键）点击图标 → 选择 **「打开」** → 在弹窗中再点 **「打开」**。
+
+## 7. 注意事项
 
 - 服务器系统时区需为 `Asia/Shanghai`（否则 `06:10` 会按 UTC 执行）。
 - `music.apple.com` 的 `amp-api` 属于网页端非官方接口，若苹果调整前端结构导致无法自动抓 Developer Token，可在 `.env` 中手动填写 `APPLE_DEVELOPER_TOKEN`（从浏览器 F12 请求 `amp-api.music.apple.com` 的 `Authorization: Bearer ...` 复制）。
