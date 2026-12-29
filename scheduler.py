@@ -121,12 +121,15 @@ def evaluate_auto_sync(
 
 
 def format_systemd_unit(project_dir: Path, python_bin: Path, time_str: str) -> tuple[str, str]:
-    """根据实际部署目录生成 systemd service 与 timer 文件内容。"""
+    """根据实际部署目录生成 systemd service 与 timer 文件内容（始终使用 POSIX 路径）。"""
     parsed = parse_hhmm(time_str)
     if parsed is None:
         raise ValueError(f"时间格式无效: {time_str}，应为 HH:MM")
     hh, mm = parsed
     on_calendar = f"*-*-* {hh:02d}:{mm:02d}:00"
+    proj_posix = project_dir.as_posix()
+    py_posix = python_bin.as_posix()
+    sync_posix = f"{proj_posix.rstrip('/')}/sync.py"
 
     service = f"""[Unit]
 Description=Sync NetEase Cloud Music Daily Recommend to Apple Music
@@ -135,8 +138,8 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-WorkingDirectory={project_dir}
-ExecStart={python_bin} {project_dir / 'sync.py'}
+WorkingDirectory={proj_posix}
+ExecStart={py_posix} {sync_posix}
 StandardOutput=journal
 StandardError=journal
 TimeoutStartSec=300
