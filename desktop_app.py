@@ -523,6 +523,16 @@ class QrCodeWidget(QWidget):
 _ACTIVE_THREADS: set[QThread] = set()
 
 
+def _is_thread_running(thread: QThread | None) -> bool:
+    """安全判断 QThread 是否仍在运行，避免 deleteLater() 后访问已销毁 C++ 对象报错。"""
+    if thread is None:
+        return False
+    try:
+        return bool(thread.isRunning())
+    except RuntimeError:
+        return False
+
+
 def _track_thread(thread: QThread) -> None:
     """保持运行中的 QThread 引用，防止被 Python GC 提前销毁触发进程崩溃。"""
     if thread in _ACTIVE_THREADS:
@@ -652,7 +662,7 @@ class NetEaseQrLoginDialog(QDialog):
     def _poll_once(self) -> None:
         if self._closed or not self._key:
             return
-        if self._poll_worker is not None and self._poll_worker.isRunning():
+        if _is_thread_running(self._poll_worker):
             return
         worker = QrPollWorker(self._key)
         _track_thread(worker)
@@ -779,7 +789,7 @@ class MainWindow(QMainWindow):
         cfg = load_config(override=True)
         if not cfg.ncm_cookie and not cfg.apple_media_user_token:
             return
-        if self._worker is not None and self._worker.isRunning():
+        if _is_thread_running(self._worker):
             return
         self._start_task("check")
 
@@ -923,7 +933,7 @@ class MainWindow(QMainWindow):
         dlg.exec()
 
     def _clear_cache(self, target: str) -> None:
-        if self._worker is not None and self._worker.isRunning():
+        if _is_thread_running(self._worker):
             QMessageBox.information(self, "提示", "当前有任务正在运行，请等待完成后再清理缓存。")
             return
         labels = {
@@ -1440,7 +1450,7 @@ class MainWindow(QMainWindow):
             return
         logging.getLogger().removeHandler(self._log_handler)
         for thread in list(_ACTIVE_THREADS):
-            if thread.isRunning():
+            if _is_thread_running(thread):
                 thread.wait(500)
         super().closeEvent(event)
 
@@ -1484,7 +1494,7 @@ class MainWindow(QMainWindow):
             self._loading_ui = False
 
     def _check_schedule(self) -> None:
-        if self._worker is not None and self._worker.isRunning():
+        if _is_thread_running(self._worker):
             return
         cfg = load_config(override=True)
         state = load_state(cfg.state_file)
@@ -1710,7 +1720,7 @@ class MainWindow(QMainWindow):
         target_name: str = "",
         replace_existing: bool = False,
     ) -> None:
-        if self._worker is not None and self._worker.isRunning():
+        if _is_thread_running(self._worker):
             return
         cfg = load_config(override=True)
         labels = {
@@ -1741,8 +1751,13 @@ class MainWindow(QMainWindow):
         _track_thread(worker)
         worker.finished_ok.connect(self._on_task_ok)
         worker.failed.connect(self._on_task_failed)
+        worker.finished.connect(lambda w=worker: self._clear_worker_ref(w))
         self._worker = worker
         worker.start()
+
+    def _clear_worker_ref(self, worker: TaskWorker) -> None:
+        if self._worker is worker:
+            self._worker = None
 
     def _on_task_ok(self, action: str, result: Any) -> None:
         self._set_busy(False, "空闲")
