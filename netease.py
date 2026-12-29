@@ -126,12 +126,12 @@ def weapi_encrypt(payload: dict[str, Any], csrf_token: str = "") -> dict[str, st
     return {"params": params, "encSecKey": enc_sec_key}
 
 
-def _weapi_post(
+def _weapi_post_response(
     path: str,
     raw_cookie: str = "",
     payload: dict[str, Any] | None = None,
     timeout: int = 20,
-) -> dict[str, Any]:
+) -> requests.Response:
     cookies: dict[str, str] = {}
     csrf_token = ""
     if raw_cookie.strip():
@@ -158,7 +158,73 @@ def _weapi_post(
         timeout=timeout,
     )
     resp.raise_for_status()
-    return resp.json()
+    return resp
+
+
+def _weapi_post(
+    path: str,
+    raw_cookie: str = "",
+    payload: dict[str, Any] | None = None,
+    timeout: int = 20,
+) -> dict[str, Any]:
+    return _weapi_post_response(
+        path,
+        raw_cookie=raw_cookie,
+        payload=payload,
+        timeout=timeout,
+    ).json()
+
+
+def create_qr_login_key() -> str:
+    """申请网易云二维码登录 unikey。"""
+    payload = _weapi_post("/weapi/login/qrcode/unikey", "", {"type": 1})
+    key = str(payload.get("unikey") or "").strip()
+    if payload.get("code") != 200 or not key:
+        raise NetEaseAPIError(f"获取网易云登录二维码失败: {payload}")
+    return key
+
+
+def qr_login_url(key: str) -> str:
+    return f"{NCM_BASE_URL}/login?codekey={key}"
+
+
+def extract_cookie_header_from_response(resp: requests.Response) -> str:
+    """从响应 CookieJar 组装简洁可用的 Cookie 字符串（保留 MUSIC_U 与 __csrf 等字段）。"""
+    pairs: dict[str, str] = {}
+    for cookie in resp.cookies:
+        if cookie.name and cookie.value:
+            pairs[cookie.name] = cookie.value
+    if not pairs.get("MUSIC_U"):
+        return ""
+    return "; ".join(f"{k}={v}" for k, v in pairs.items())
+
+
+def check_qr_login(key: str) -> tuple[int, str, str]:
+    """轮询网易云二维码扫码状态。
+
+    返回 (code, message, cookie_str)：
+    - 800: 二维码已过期
+    - 801: 等待扫码
+    - 802: 已扫码，等待手机端确认
+    - 803: 登录成功，cookie_str 包含 MUSIC_U 等字段
+    """
+    resp = _weapi_post_response(
+        "/weapi/login/qrcode/client/login",
+        "",
+        {"type": 1, "key": key},
+    )
+    data = resp.json()
+    code = int(data.get("code") or 0)
+    message = str(data.get("message") or "").strip()
+    cookie_str = ""
+    if code == 803:
+        cookie_str = extract_cookie_header_from_response(resp)
+        if not cookie_str:
+            # 兜底：部分响应可能把 cookie 字符串直接放在 body["cookie"]
+            raw_body_cookie = str(data.get("cookie") or "").strip()
+            if "MUSIC_U=" in raw_body_cookie:
+                cookie_str = raw_body_cookie
+    return code, message, cookie_str
 
 
 def _extract_id_from_url(url: str) -> str | None:

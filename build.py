@@ -45,7 +45,7 @@ def main() -> int:
         cmd.append("--windowed")
         cmd.append(str(ROOT / "desktop_app.py"))
 
-    print("执行打包命令:", " ".join(cmd))
+    print("Running PyInstaller:", " ".join(cmd))
     return subprocess.call(cmd, cwd=ROOT)
 
 

@@ -41,7 +41,13 @@ from PySide6.QtWidgets import (
 )
 
 from config import Config, PROJECT_ROOT, load_config, save_env_updates
-from netease import PlaylistSummary, fetch_user_playlists
+from netease import (
+    PlaylistSummary,
+    check_qr_login,
+    create_qr_login_key,
+    fetch_user_playlists,
+    qr_login_url,
+)
 from scheduler import (
     evaluate_auto_sync,
     install_desktop_autostart,
@@ -464,6 +470,203 @@ class StyledCheckBox(QCheckBox):
         painter.end()
 
 
+class QrCodeWidget(QWidget):
+    """矢量渲染二维码（使用 qrcode 纯矩阵 + QPainter，无需 Pillow，HiDPI 清晰）。"""
+
+    def __init__(self, size: int = 216, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._matrix: list[list[bool]] = []
+        self.setFixedSize(size, size)
+
+    def set_text(self, text: str) -> None:
+        import qrcode
+
+        qr = qrcode.QRCode(
+            version=None,
+            error_correction=qrcode.constants.ERROR_CORRECT_M,
+            box_size=1,
+            border=2,
+        )
+        qr.add_data(text)
+        qr.make(fit=True)
+        self._matrix = qr.get_matrix()
+        self.update()
+
+    def clear_qr(self) -> None:
+        self._matrix = []
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor("#ffffff"))
+        painter.setPen(QPen(QColor("#e5e7eb"), 1))
+        painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 10, 10)
+        if not self._matrix:
+            painter.setPen(QColor("#64748b"))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "加载中...")
+            painter.end()
+            return
+
+        count = len(self._matrix)
+        margin = 10.0
+        draw_size = min(self.width(), self.height()) - margin * 2
+        cell = draw_size / count
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#18181b"))
+        for r, row in enumerate(self._matrix):
+            for c, val in enumerate(row):
+                if val:
+                    painter.drawRect(QRectF(margin + c * cell, margin + r * cell, cell + 0.35, cell + 0.35))
+        painter.end()
+
+
+class QrPollWorker(QThread):
+    status_ready = Signal(int, str, str)
+    poll_error = Signal(str)
+
+    def __init__(self, key: str) -> None:
+        super().__init__()
+        self.key = key
+
+    def run(self) -> None:
+        try:
+            code, msg, cookie_str = check_qr_login(self.key)
+            self.status_ready.emit(code, msg, cookie_str)
+        except Exception as exc:  # noqa: BLE001
+            self.poll_error.emit(str(exc))
+
+
+class QrKeyWorker(QThread):
+    key_ready = Signal(str)
+    failed = Signal(str)
+
+    def run(self) -> None:
+        try:
+            self.key_ready.emit(create_qr_login_key())
+        except Exception as exc:  # noqa: BLE001
+            self.failed.emit(str(exc))
+
+
+class NetEaseQrLoginDialog(QDialog):
+    """网易云音乐二维码扫码登录弹窗（自动回填并保存 NCM_COOKIE）。"""
+
+    cookie_obtained = Signal(str)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("网易云音乐扫码登录")
+        self.setFixedSize(330, 390)
+        self.setPalette(build_light_palette())
+        self._key = ""
+        self._key_worker: QrKeyWorker | None = None
+        self._poll_worker: QrPollWorker | None = None
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 20, 24, 18)
+        layout.setSpacing(10)
+        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        title = QLabel("使用网易云音乐 App 扫码登录")
+        title.setObjectName("cardTitle")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(title)
+
+        self.qr_widget = QrCodeWidget(216)
+        layout.addWidget(self.qr_widget, 0, Qt.AlignmentFlag.AlignCenter)
+
+        self.lbl_status = QLabel("正在生成二维码...")
+        self.lbl_status.setObjectName("hint")
+        self.lbl_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_status.setWordWrap(True)
+        layout.addWidget(self.lbl_status)
+
+        btn_row = QHBoxLayout()
+        self.btn_refresh = QPushButton("刷新二维码")
+        self.btn_refresh.clicked.connect(self._request_new_key)
+        btn_cancel = QPushButton("取消")
+        btn_cancel.clicked.connect(self.reject)
+        btn_row.addWidget(self.btn_refresh)
+        btn_row.addWidget(btn_cancel)
+        layout.addLayout(btn_row)
+
+        self._poll_timer = QTimer(self)
+        self._poll_timer.setInterval(2000)
+        self._poll_timer.timeout.connect(self._poll_once)
+
+        QTimer.singleShot(50, self._request_new_key)
+
+    def _request_new_key(self) -> None:
+        self._poll_timer.stop()
+        self._key = ""
+        self.qr_widget.clear_qr()
+        self.btn_refresh.setEnabled(False)
+        self.lbl_status.setText("正在生成二维码...")
+        self.lbl_status.setStyleSheet("color: #64748b; font-size: 12px;")
+
+        worker = QrKeyWorker()
+        worker.key_ready.connect(self._on_key_ready)
+        worker.failed.connect(self._on_key_failed)
+        self._key_worker = worker
+        worker.start()
+
+    def _on_key_ready(self, key: str) -> None:
+        self._key = key
+        try:
+            self.qr_widget.set_text(qr_login_url(key))
+        except Exception as exc:  # noqa: BLE001
+            self._on_key_failed(f"生成二维码失败（请确认已安装 qrcode）：{exc}")
+            return
+        self.btn_refresh.setEnabled(True)
+        self.lbl_status.setText("请打开手机网易云音乐 App 扫一扫")
+        self._poll_timer.start()
+
+    def _on_key_failed(self, error: str) -> None:
+        self.btn_refresh.setEnabled(True)
+        self.lbl_status.setText(f"获取二维码失败：{error}")
+        self.lbl_status.setStyleSheet("color: #dc2626; font-size: 12px;")
+
+    def _poll_once(self) -> None:
+        if not self._key:
+            return
+        if self._poll_worker is not None and self._poll_worker.isRunning():
+            return
+        worker = QrPollWorker(self._key)
+        worker.status_ready.connect(self._on_poll_status)
+        worker.poll_error.connect(self._on_poll_error)
+        self._poll_worker = worker
+        worker.start()
+
+    def _on_poll_status(self, code: int, msg: str, cookie_str: str) -> None:
+        if code == 801:
+            self.lbl_status.setText("等待扫码...")
+            self.lbl_status.setStyleSheet("color: #64748b; font-size: 12px;")
+        elif code == 802:
+            self.lbl_status.setText("已扫码，请在手机上点击「确认登录」")
+            self.lbl_status.setStyleSheet("color: #059669; font-size: 12px; font-weight: 600;")
+        elif code == 800:
+            self._poll_timer.stop()
+            self.lbl_status.setText("二维码已过期，请点击「刷新二维码」")
+            self.lbl_status.setStyleSheet("color: #d97706; font-size: 12px;")
+        elif code == 803:
+            self._poll_timer.stop()
+            if cookie_str:
+                self.cookie_obtained.emit(cookie_str)
+                self.accept()
+            else:
+                self.lbl_status.setText("登录成功但未拿到 MUSIC_U，请刷新重试")
+                self.lbl_status.setStyleSheet("color: #dc2626; font-size: 12px;")
+        elif msg:
+            self.lbl_status.setText(msg)
+
+    def _on_poll_error(self, err: str) -> None:
+        self.lbl_status.setText(f"网络波动，稍后自动重试：{err[:40]}")
+        self.lbl_status.setStyleSheet("color: #d97706; font-size: 12px;")
+
+    def done(self, result: int) -> None:
+        self._poll_timer.stop()
+        super().done(result)
+
+
 class StatCard(QFrame):
     def __init__(self, label: str, value: str = "—", sub: str = "—") -> None:
         super().__init__()
@@ -827,12 +1030,18 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.txt_ncm)
 
         ncm_ops = QHBoxLayout()
+        btn_ncm_qr = QPushButton("扫码登录获取")
+        btn_ncm_qr.setObjectName("soft")
+        btn_ncm_qr.setStyleSheet("padding: 4px 10px; font-size: 12px;")
+        btn_ncm_qr.clicked.connect(self._open_ncm_qr_login)
         btn_ncm_eye = QPushButton("显示/隐藏")
         btn_ncm_eye.setObjectName("linkBtn")
         btn_ncm_eye.clicked.connect(lambda: self._toggle_echo(self.txt_ncm))
         btn_ncm_clr = QPushButton("清空已保存")
         btn_ncm_clr.setObjectName("linkBtn")
         btn_ncm_clr.clicked.connect(lambda: self._clear_secret("ncm"))
+        ncm_ops.addWidget(btn_ncm_qr)
+        ncm_ops.addSpacing(4)
         ncm_ops.addWidget(btn_ncm_eye)
         ncm_ops.addWidget(btn_ncm_clr)
         ncm_ops.addStretch(1)
@@ -853,23 +1062,50 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.txt_apple)
 
         ap_ops = QHBoxLayout()
+        btn_ap_open = QPushButton("打开 Apple Music")
+        btn_ap_open.setObjectName("linkBtn")
+        btn_ap_open.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl("https://music.apple.com"))
+        )
         btn_ap_eye = QPushButton("显示/隐藏")
         btn_ap_eye.setObjectName("linkBtn")
         btn_ap_eye.clicked.connect(lambda: self._toggle_echo(self.txt_apple))
         btn_ap_clr = QPushButton("清空已保存")
         btn_ap_clr.setObjectName("linkBtn")
         btn_ap_clr.clicked.connect(lambda: self._clear_secret("apple"))
+        ap_ops.addWidget(btn_ap_open)
         ap_ops.addWidget(btn_ap_eye)
         ap_ops.addWidget(btn_ap_clr)
         ap_ops.addStretch(1)
         layout.addLayout(ap_ops)
 
-        note = QLabel("说明：凭证仅保存到程序同目录的 .env 文件（POSIX 权限 0600）。")
+        apple_note = QLabel(
+            "说明：Apple ID 登录存在严格风控与双重验证，暂不支持自动登录，"
+            "请在系统浏览器登录 music.apple.com 后手动复制 media-user-token。"
+        )
+        apple_note.setObjectName("hint")
+        apple_note.setWordWrap(True)
+        layout.addWidget(apple_note)
+
+        note = QLabel("提示：凭证仅保存到程序同目录的 .env 文件（POSIX 权限 0600），不会上传。")
         note.setObjectName("hint")
         note.setWordWrap(True)
         layout.addWidget(note)
         layout.addStretch(1)
         return card
+
+    def _open_ncm_qr_login(self) -> None:
+        dlg = NetEaseQrLoginDialog(self)
+        dlg.cookie_obtained.connect(self._on_ncm_qr_success)
+        dlg.exec()
+
+    def _on_ncm_qr_success(self, cookie_str: str) -> None:
+        save_env_updates({"NCM_COOKIE": cookie_str})
+        self.txt_ncm.clear()
+        self._load_config_into_ui()
+        logger.info("网易云扫码登录成功，已自动保存 NCM_COOKIE。")
+        QMessageBox.information(self, "登录成功", "已自动获取并保存 NCM_COOKIE，正在检测凭证...")
+        self._start_task("check")
 
     def _build_settings_card(self) -> QFrame:
         card = QFrame()

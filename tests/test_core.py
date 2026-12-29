@@ -15,10 +15,12 @@ from models import AppleTrack, MatchResult, SourceTrack
 from netease import (
     NetEaseAuthError,
     PlaylistDetail,
+    extract_cookie_header_from_response,
     parse_cookie_string,
     parse_daily_songs,
     parse_playlist_id,
     parse_user_playlists,
+    qr_login_url,
     weapi_encrypt,
 )
 from scheduler import compute_next_run, evaluate_auto_sync, format_systemd_unit
@@ -69,6 +71,17 @@ class TestNetEaseHelpers(unittest.TestCase):
         self.assertTrue(len(encrypted["params"]) > 0)
         self.assertEqual(len(encrypted["encSecKey"]), 256)
         int(encrypted["encSecKey"], 16)  # 确认是合法十六进制
+
+    def test_qr_login_helpers(self) -> None:
+        import requests
+
+        self.assertEqual(qr_login_url("abc-123"), "https://music.163.com/login?codekey=abc-123")
+        resp = requests.Response()
+        resp.cookies.set("MUSIC_U", "mock_token_value")
+        resp.cookies.set("__csrf", "mock_csrf")
+        header = extract_cookie_header_from_response(resp)
+        self.assertIn("MUSIC_U=mock_token_value", header)
+        self.assertIn("__csrf=mock_csrf", header)
 
 
 class TestAppleHelpers(unittest.TestCase):
