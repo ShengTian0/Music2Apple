@@ -1,0 +1,88 @@
+name: Rust Build & Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  core-cli-web:
+    name: Build & Test Core/CLI/Web (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run unit tests
+        run: cargo test --workspace --exclude music2apple-desktop --locked || cargo test --workspace --exclude music2apple-desktop
+
+      - name: Build CLI & Web release binaries
+        run: cargo build --release --workspace --exclude music2apple-desktop
+
+      - name: Collect binaries
+        shell: bash
+        run: |
+          mkdir -p out
+          if [[ "${RUNNER_OS}" == "Windows" ]]; then
+            cp target/release/163music2Apple-cli.exe out/
+            cp target/release/163music2Apple-web.exe out/
+          else
+            cp target/release/163music2Apple-cli out/
+            cp target/release/163music2Apple-web out/
+          fi
+          ls -lh out
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: 163music2Apple-rust-cli-web-${{ matrix.os }}
+          path: out/*
+
+  desktop-tauri:
+    name: Build Tauri v2 Desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux system dependencies for Tauri v2
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            libgtk-3-dev
+
+      - name: Build Tauri desktop app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
+          releaseName: "163music2Apple Rust ${{ github.ref_name }}"
+          includeDebug: false

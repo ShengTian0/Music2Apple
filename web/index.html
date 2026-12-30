@@ -586,7 +586,14 @@
           </div>
         </div>
 
-        <div class="field">
+        <div class="field" id="autostartRow" style="display: none;">
+          <label class="toggle">
+            <input type="checkbox" id="autostartEnabled" onchange="toggleAutostart(this.checked)">
+            <span>开机自动启动（静默驻留系统托盘）</span>
+          </label>
+        </div>
+
+        <div class="field" id="webTokenField">
           <label for="webAccessToken">控制台访问口令（可选）<span class="hint" id="webTokenHint">公网/服务器建议设置</span></label>
           <input type="password" id="webAccessToken" placeholder="留空不修改；设置后访问本页面需输入口令">
         </div>
@@ -599,10 +606,54 @@
         <button class="btn" id="btnCheck" onclick="startTask('check')">检测凭证</button>
         <button class="btn soft" id="btnDryRun" onclick="startTask('dry_run')">试运行（预览匹配）</button>
         <button class="btn primary" id="btnSync" onclick="startTask('sync')">立即同步</button>
+        <button class="btn" id="btnClearCache" onclick="clearCache('all')">清理缓存</button>
         <label class="toggle" style="margin-left: 6px;">
           <input type="checkbox" id="forceSync">
           <span>强制重建歌单</span>
         </label>
+      </div>
+    </section>
+
+    <section class="card" id="playlistImportCard">
+      <div class="card-header">
+        <h2 class="card-title">导入网易云歌单</h2>
+        <div class="actions-bar">
+          <button class="btn" id="btnLoadPlaylists" onclick="loadUserPlaylists()">读取我的歌单</button>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="playlistRef">歌单分享链接 / 短链 / ID</label>
+          <input type="text" id="playlistRef" placeholder="支持 https://music.163.com/#/playlist?id=... 或 163cn.tv 短链或纯数字 ID">
+        </div>
+        <div class="field">
+          <label for="playlistTargetName">Apple Music 新歌单名称（可选）</label>
+          <input type="text" id="playlistTargetName" placeholder="留空默认沿用网易云原歌单名">
+        </div>
+      </div>
+
+      <div class="actions-bar" style="margin-top: 12px; margin-bottom: 12px;">
+        <button class="btn soft" id="btnImportDry" onclick="startImport(true)">预览歌单匹配</button>
+        <button class="btn primary" id="btnImportRun" onclick="startImport(false)">导入到 Apple Music</button>
+        <label class="toggle" style="margin-left: 6px;">
+          <input type="checkbox" id="replaceExisting">
+          <span>若存在同名歌单则替换旧歌单</span>
+        </label>
+      </div>
+
+      <div class="table-wrap" id="userPlaylistWrap" style="display: none;">
+        <table>
+          <thead>
+            <tr>
+              <th>歌单名称</th>
+              <th style="width: 78px;">类型</th>
+              <th style="width: 78px;">曲目数</th>
+              <th>创建者</th>
+            </tr>
+          </thead>
+          <tbody id="userPlaylistBody"></tbody>
+        </table>
       </div>
     </section>
 
@@ -656,11 +707,21 @@
   </div>
 
   <script>
+    const isTauri = Boolean(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke);
+    const tauriInvoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+
     let accessToken = sessionStorage.getItem("n2a_token") || "";
     let currentFilter = "all";
     let lastMatchResults = [];
     let pollTimer = null;
     const maskedState = { ncmCookie: false, appleToken: false };
+
+    if (isTauri) {
+      const autostartRow = document.getElementById("autostartRow");
+      const webTokenField = document.getElementById("webTokenField");
+      if (autostartRow) autostartRow.style.display = "block";
+      if (webTokenField) webTokenField.style.display = "none";
+    }
 
     function escapeHtml(str) {
       return String(str || "")
@@ -736,8 +797,29 @@
     }
 
     async function loadConfig() {
-      const cfg = await apiFetch("/api/config");
+      const cfg = isTauri
+        ? await tauriInvoke("get_config")
+        : await apiFetch("/api/config");
       applyConfigToForm(cfg);
+      if (isTauri) {
+        try {
+          const enabled = await tauriInvoke("get_autostart");
+          document.getElementById("autostartEnabled").checked = Boolean(enabled);
+        } catch (err) {
+          console.warn("读取开机自启状态失败:", err);
+        }
+      }
+    }
+
+    async function toggleAutostart(enabled) {
+      if (!isTauri) return;
+      try {
+        const res = await tauriInvoke("set_autostart", { enabled: Boolean(enabled) });
+        document.getElementById("autostartEnabled").checked = Boolean(res);
+        showToast(res ? "已开启开机自启" : "已取消开机自启", "ok");
+      } catch (err) {
+        showToast(String(err), "err");
+      }
     }
 
     async function saveConfig() {
@@ -754,7 +836,9 @@
         web_access_token: document.getElementById("webAccessToken").value.trim(),
       };
       try {
-        const res = await apiFetch("/api/config", { method: "POST", body: JSON.stringify(payload) });
+        const res = isTauri
+          ? await tauriInvoke("update_config", { payload })
+          : await apiFetch("/api/config", { method: "POST", body: JSON.stringify(payload) });
         document.getElementById("ncmCookie").value = "";
         document.getElementById("appleToken").value = "";
         if (payload.web_access_token) {
@@ -765,7 +849,7 @@
         applyConfigToForm(res.config);
         showToast("配置已保存到 .env", "ok");
       } catch (err) {
-        showToast(err.message, "err");
+        showToast(err.message || String(err), "err");
       }
     }
 
@@ -774,40 +858,151 @@
       if (!confirm(`确定要清空已保存的 ${label} 吗？`)) return;
       const body = which === "ncm" ? { clear_ncm_cookie: true } : { clear_apple_token: true };
       try {
-        const res = await apiFetch("/api/config", { method: "POST", body: JSON.stringify(body) });
+        const res = isTauri
+          ? await tauriInvoke("update_config", { payload: body })
+          : await apiFetch("/api/config", { method: "POST", body: JSON.stringify(body) });
         applyConfigToForm(res.config);
         showToast(`已清空 ${label}`, "ok");
       } catch (err) {
-        showToast(err.message, "err");
+        showToast(err.message || String(err), "err");
       }
     }
 
     async function startTask(action) {
       try {
         if (action === "check") {
-          await apiFetch("/api/check", { method: "POST", body: "{}" });
+          if (isTauri) {
+            await tauriInvoke("start_check");
+          } else {
+            await apiFetch("/api/check", { method: "POST", body: "{}" });
+          }
           showToast("开始检测凭证...");
         } else {
           const dryRun = action === "dry_run";
           const force = document.getElementById("forceSync").checked;
-          await apiFetch("/api/sync", {
-            method: "POST",
-            body: JSON.stringify({ dry_run: dryRun, force }),
-          });
+          if (isTauri) {
+            await tauriInvoke("start_sync", { dryRun, force });
+          } else {
+            await apiFetch("/api/sync", {
+              method: "POST",
+              body: JSON.stringify({ dry_run: dryRun, force }),
+            });
+          }
           showToast(dryRun ? "开始试运行匹配..." : "开始同步到 Apple Music...");
         }
         await pollStatus();
       } catch (err) {
-        showToast(err.message, "err");
+        showToast(err.message || String(err), "err");
       }
+    }
+
+    async function loadUserPlaylists() {
+      try {
+        if (isTauri) {
+          await tauriInvoke("list_playlists");
+        } else {
+          await apiFetch("/api/playlists", { method: "POST", body: "{}" });
+        }
+        showToast("正在读取网易云账号歌单...");
+        await pollStatus();
+      } catch (err) {
+        showToast(err.message || String(err), "err");
+      }
+    }
+
+    async function startImport(dryRun) {
+      const playlistRef = document.getElementById("playlistRef").value.trim();
+      const targetName = document.getElementById("playlistTargetName").value.trim();
+      const replaceExisting = document.getElementById("replaceExisting").checked;
+      if (!playlistRef) {
+        showToast("请输入网易云歌单分享链接或 ID", "err");
+        return;
+      }
+      try {
+        if (isTauri) {
+          await tauriInvoke("import_playlist", {
+            playlistRef,
+            targetName,
+            dryRun,
+            replaceExisting,
+          });
+        } else {
+          await apiFetch("/api/import-playlist", {
+            method: "POST",
+            body: JSON.stringify({
+              playlist_ref: playlistRef,
+              target_name: targetName,
+              dry_run: dryRun,
+              replace_existing: replaceExisting,
+            }),
+          });
+        }
+        showToast(dryRun ? "开始预览歌单匹配..." : "开始导入歌单到 Apple Music...");
+        await pollStatus();
+      } catch (err) {
+        showToast(err.message || String(err), "err");
+      }
+    }
+
+    async function clearCache(target = "all") {
+      if (!confirm("确定清理本地匹配与 Token 缓存吗？（不会删除同步状态 state.json）")) return;
+      try {
+        const res = isTauri
+          ? await tauriInvoke("clear_cache", { target })
+          : await apiFetch("/api/cache/clear", {
+              method: "POST",
+              body: JSON.stringify({ target }),
+            });
+        showToast(`已清理 ${res.removed || 0} 个缓存文件`, "ok");
+        await pollStatus();
+      } catch (err) {
+        showToast(err.message || String(err), "err");
+      }
+    }
+
+    function selectPlaylistRowByIndex(idx) {
+      const pl = (window._userPlaylists || [])[idx];
+      if (!pl) return;
+      document.getElementById("playlistRef").value = pl.playlist_id;
+      const targetEl = document.getElementById("playlistTargetName");
+      if (!targetEl.value.trim()) targetEl.value = pl.name;
+      showToast(`已选择歌单：${pl.name}`);
+    }
+
+    function renderUserPlaylists(items) {
+      const wrap = document.getElementById("userPlaylistWrap");
+      const body = document.getElementById("userPlaylistBody");
+      window._userPlaylists = Array.isArray(items) ? items : [];
+      if (!window._userPlaylists.length) {
+        wrap.style.display = "none";
+        return;
+      }
+      wrap.style.display = "block";
+      body.innerHTML = window._userPlaylists.map((pl, idx) => {
+        const tag = pl.subscribed
+          ? `<span class="badge neutral">收藏</span>`
+          : `<span class="badge ok">创建</span>`;
+        const safeId = escapeHtml(pl.playlist_id);
+        const safeName = escapeHtml(pl.name);
+        return `<tr style="cursor:pointer;" onclick="selectPlaylistRowByIndex(${idx})">
+          <td><strong>${safeName}</strong><br><span class="hint">ID: ${safeId}</span></td>
+          <td>${tag}</td>
+          <td>${pl.track_count}</td>
+          <td>${escapeHtml(pl.creator_name || "—")}</td>
+        </tr>`;
+      }).join("");
     }
 
     async function clearLogs() {
       try {
-        await apiFetch("/api/logs/clear", { method: "POST", body: "{}" });
+        if (isTauri) {
+          await tauriInvoke("clear_logs");
+        } else {
+          await apiFetch("/api/logs/clear", { method: "POST", body: "{}" });
+        }
         await pollStatus();
       } catch (err) {
-        showToast(err.message, "err");
+        showToast(err.message || String(err), "err");
       }
     }
 
@@ -848,7 +1043,15 @@
     function applyStatus(st) {
       const dot = document.getElementById("runDot");
       const runText = document.getElementById("runText");
-      const actionMap = { check: "检测凭证中...", dry_run: "试运行匹配中...", sync: "同步中...", auto_sync: "定时同步中..." };
+      const actionMap = {
+        check: "检测凭证中...",
+        dry_run: "试运行匹配中...",
+        sync: "同步中...",
+        auto_sync: "定时同步中...",
+        list_playlists: "读取歌单列表中...",
+        import_dry_run: "预览歌单匹配中...",
+        import_playlist: "导入歌单中...",
+      };
       if (st.running) {
         dot.className = "dot busy";
         runText.textContent = actionMap[st.current_action] || "运行中...";
@@ -860,9 +1063,14 @@
         runText.textContent = "空闲";
       }
 
-      ["btnCheck", "btnDryRun", "btnSync"].forEach((id) => {
-        document.getElementById(id).disabled = st.running;
+      ["btnCheck", "btnDryRun", "btnSync", "btnLoadPlaylists", "btnImportDry", "btnImportRun"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = st.running;
       });
+
+      if (Array.isArray(st.playlists)) {
+        renderUserPlaylists(st.playlists);
+      }
 
       if (st.last_check) {
         const n = st.last_check.netease;
@@ -904,10 +1112,12 @@
 
     async function pollStatus() {
       try {
-        const st = await apiFetch("/api/status");
+        const st = isTauri
+          ? await tauriInvoke("get_status")
+          : await apiFetch("/api/status");
         applyStatus(st);
       } catch (err) {
-        if (!String(err.message).includes("访问口令")) {
+        if (!String(err.message || err).includes("访问口令")) {
           console.warn(err);
         }
       }

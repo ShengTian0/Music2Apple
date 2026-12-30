@@ -11,3 +11,6 @@ dev_token_cache.json
 build/
 dist/
 *.spec
+target/
+src-tauri/gen/
+

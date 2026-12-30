@@ -1,0 +1,244 @@
+use music2apple_core::config::{clear_cache_files, PublicConfig};
+use music2apple_core::controller::{AppController, ConfigUpdatePayload, StatusSnapshot};
+use music2apple_core::logging::{LogBuffer, LogLevel, MAX_LOG_LINES};
+use serde_json::{json, Value};
+use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, State, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+
+struct AppState {
+    controller: AppController,
+}
+
+#[tauri::command]
+fn get_config(state: State<'_, AppState>) -> PublicConfig {
+    state.controller.get_public_config()
+}
+
+#[tauri::command]
+async fn update_config(
+    state: State<'_, AppState>,
+    payload: ConfigUpdatePayload,
+) -> Result<Value, String> {
+    let updated = state
+        .controller
+        .update_config(payload)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(json!({ "ok": true, "config": updated }))
+}
+
+#[tauri::command]
+async fn get_status(state: State<'_, AppState>) -> Result<StatusSnapshot, String> {
+    Ok(state.controller.get_status().await)
+}
+
+#[tauri::command]
+async fn start_check(state: State<'_, AppState>) -> Result<Value, String> {
+    if state.controller.start_check().await {
+        Ok(json!({ "ok": true, "started": "check" }))
+    } else {
+        Err("已有任务正在运行".to_string())
+    }
+}
+
+#[tauri::command]
+async fn start_sync(
+    state: State<'_, AppState>,
+    dry_run: bool,
+    force: bool,
+) -> Result<Value, String> {
+    let action = if dry_run { "dry_run" } else { "sync" };
+    if state.controller.start_sync(action, dry_run, force).await {
+        Ok(json!({ "ok": true, "started": action }))
+    } else {
+        Err("已有任务正在运行".to_string())
+    }
+}
+
+#[tauri::command]
+async fn list_playlists(state: State<'_, AppState>) -> Result<Value, String> {
+    if state.controller.start_list_playlists().await {
+        Ok(json!({ "ok": true, "started": "list_playlists" }))
+    } else {
+        Err("已有任务正在运行".to_string())
+    }
+}
+
+#[tauri::command]
+async fn import_playlist(
+    state: State<'_, AppState>,
+    playlist_ref: String,
+    target_name: String,
+    dry_run: bool,
+    replace_existing: bool,
+) -> Result<Value, String> {
+    let trimmed = playlist_ref.trim().to_string();
+    if trimmed.is_empty() {
+        return Err("请输入网易云歌单分享链接或 ID。".to_string());
+    }
+    let action = if dry_run {
+        "import_dry_run"
+    } else {
+        "import_playlist"
+    };
+    if state
+        .controller
+        .start_import_playlist(trimmed, target_name, dry_run, replace_existing)
+        .await
+    {
+        Ok(json!({ "ok": true, "started": action }))
+    } else {
+        Err("已有任务正在运行".to_string())
+    }
+}
+
+#[tauri::command]
+fn clear_cache(state: State<'_, AppState>, target: String) -> Result<Value, String> {
+    let cfg = state.controller.get_config();
+    let (removed, freed) = clear_cache_files(&cfg, &target).map_err(|e| e.to_string())?;
+    state.controller.logs.info(format!(
+        "已清理缓存（target={target}，删除 {removed} 个文件，释放 {freed} 字节）"
+    ));
+    Ok(json!({ "ok": true, "removed": removed, "freed_bytes": freed }))
+}
+
+#[tauri::command]
+fn clear_logs(state: State<'_, AppState>) -> Value {
+    state.controller.logs.clear();
+    json!({ "ok": true })
+}
+
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> Result<bool, String> {
+    let mgr = app.autolaunch();
+    if enabled {
+        mgr.enable().map_err(|e| e.to_string())?;
+        state.controller.logs.info("已开启开机自动启动（静默驻留托盘）。");
+    } else {
+        mgr.disable().map_err(|e| e.to_string())?;
+        state.controller.logs.info("已取消开机自动启动。");
+    }
+    mgr.is_enabled().map_err(|e| e.to_string())
+}
+
+fn show_main_window(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    }
+}
+
+pub fn run() {
+    let logs = LogBuffer::new(MAX_LOG_LINES, cfg!(debug_assertions), LogLevel::Info);
+    let controller = AppController::new(logs);
+    let start_minimized = std::env::args().any(|a| a == "--minimized");
+
+    let controller_for_setup = controller.clone();
+    let controller_for_exit = controller.clone();
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec!["--minimized"]),
+        ))
+        .manage(AppState {
+            controller: controller.clone(),
+        })
+        .setup(move |app| {
+            // Start daily auto-sync scheduler on Tauri's async runtime.
+            tauri::async_runtime::spawn(controller_for_setup.clone().run_scheduler_loop());
+
+            // Build system tray menu.
+            let show_item = MenuItemBuilder::with_id("show", "显示主窗口").build(app)?;
+            let sync_item = MenuItemBuilder::with_id("sync_now", "立即同步日推").build(app)?;
+            let quit_item = MenuItemBuilder::with_id("quit", "退出程序").build(app)?;
+
+            let menu = MenuBuilder::new(app)
+                .items(&[&show_item, &sync_item, &quit_item])
+                .build()?;
+
+            let tray_ctrl = controller_for_setup.clone();
+            let mut tray_builder = TrayIconBuilder::new()
+                .menu(&menu)
+                .tooltip("163music2Apple")
+                .show_menu_on_left_click(false)
+                .on_menu_event(move |app, event| match event.id().as_ref() {
+                    "show" => show_main_window(app),
+                    "sync_now" => {
+                        let c = tray_ctrl.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = c.start_sync("sync", false, false).await;
+                        });
+                    }
+                    "quit" => {
+                        tray_ctrl.stop();
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_main_window(tray.app_handle());
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            let _tray = tray_builder.build(app)?;
+
+            // Handle close-to-tray when daily auto-sync is enabled.
+            if let Some(win) = app.get_webview_window("main") {
+                if start_minimized {
+                    let _ = win.hide();
+                }
+                let win_clone = win.clone();
+                let close_ctrl = controller_for_setup.clone();
+                win.on_window_event(move |event| {
+                    if let WindowEvent::CloseRequested { api, .. } = event {
+                        if close_ctrl.get_config().auto_sync_enabled {
+                            api.prevent_close();
+                            let _ = win_clone.hide();
+                        } else {
+                            close_ctrl.stop();
+                        }
+                    }
+                });
+            }
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_config,
+            update_config,
+            get_status,
+            start_check,
+            start_sync,
+            list_playlists,
+            import_playlist,
+            clear_cache,
+            clear_logs,
+            get_autostart,
+            set_autostart,
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building 163music2Apple desktop app")
+        .run(move |_app, event| {
+            if let tauri::RunEvent::ExitRequested { .. } = event {
+                controller_for_exit.stop();
+            }
+        });
+}

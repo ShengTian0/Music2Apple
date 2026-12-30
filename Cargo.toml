@@ -1,0 +1,40 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/cli",
+    "crates/web",
+    "src-tauri",
+]
+default-members = [
+    "crates/core",
+    "crates/cli",
+    "crates/web",
+]
+
+[workspace.package]
+version = "1.0.1"
+edition = "2021"
+license = "GPL-3.0-only"
+authors = ["ShengTian0"]
+repository = "https://github.com/ShengTian0/163music2Apple"
+
+[workspace.dependencies]
+aes = "0.8"
+axum = "0.8"
+base64 = "0.22"
+cbc = { version = "0.1", features = ["alloc", "block-padding"] }
+chrono = { version = "0.4", features = ["serde"] }
+clap = { version = "4.5", features = ["derive"] }
+dirs = "6"
+num-bigint = "0.4"
+rand = "0.8"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal", "net"] }
+unicode-normalization = "0.1"
+url = "2"
