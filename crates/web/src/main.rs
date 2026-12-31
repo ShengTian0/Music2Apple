@@ -7,13 +7,14 @@ use axum::response::{Html, IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use clap::Parser;
-use music2apple_core::config::clear_cache_files;
-use music2apple_core::controller::{AppController, ConfigUpdatePayload};
+use music2apple_core::config::{clear_cache_files, get_app_dir};
+use music2apple_core::controller::{AppController, ConfigUpdatePayload, VerifyCredentialsPayload};
 use music2apple_core::logging::{LogBuffer, LogLevel, MAX_LOG_LINES};
 use serde::Deserialize;
 use serde_json::json;
 
 const INDEX_HTML: &str = include_str!("../../../web/index.html");
+const ICON_PNG: &[u8] = include_bytes!("../../../assets/icon.png");
 
 #[derive(Debug, Parser)]
 #[command(
@@ -107,6 +108,19 @@ async fn index_handler() -> Response {
     resp.headers_mut().insert(
         header::CACHE_CONTROL,
         HeaderValue::from_static("no-store"),
+    );
+    resp
+}
+
+async fn icon_handler() -> Response {
+    let mut resp = (StatusCode::OK, ICON_PNG).into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("image/png"),
+    );
+    resp.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=86400"),
     );
     resp
 }
@@ -250,6 +264,41 @@ async fn clear_cache(
     }
 }
 
+async fn open_data_dir(State(ctrl): State<AppController>, headers: HeaderMap) -> Response {
+    if !is_authorized(&ctrl, &headers) {
+        return unauthorized();
+    }
+    let dir = get_app_dir();
+    let dir_str = dir.to_string_lossy().into_owned();
+    #[cfg(target_os = "windows")]
+    let res = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let res = Command::new("open").arg(&dir).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let res = Command::new("xdg-open").arg(&dir).spawn();
+    match res {
+        Ok(_) => json_no_store(StatusCode::OK, json!({ "ok": true, "data_dir": dir_str })),
+        Err(e) => json_no_store(
+            StatusCode::OK,
+            json!({ "ok": false, "data_dir": dir_str, "error": e.to_string() }),
+        ),
+    }
+}
+
+async fn verify_and_save_credentials(
+    State(ctrl): State<AppController>,
+    headers: HeaderMap,
+    Json(payload): Json<VerifyCredentialsPayload>,
+) -> Response {
+    if !is_authorized(&ctrl, &headers) {
+        return unauthorized();
+    }
+    match ctrl.verify_and_save_credentials(payload).await {
+        Ok(res) => json_no_store(StatusCode::OK, serde_json::to_value(res).unwrap_or_else(|_| json!({}))),
+        Err(e) => json_no_store(StatusCode::BAD_REQUEST, json!({ "error": e.to_string() })),
+    }
+}
+
 async fn clear_logs(State(ctrl): State<AppController>, headers: HeaderMap) -> Response {
     if !is_authorized(&ctrl, &headers) {
         return unauthorized();
@@ -282,14 +331,17 @@ async fn main() {
     let app = Router::new()
         .route("/", get(index_handler))
         .route("/index.html", get(index_handler))
+        .route("/icon.png", get(icon_handler))
         .route("/api/auth-status", get(auth_status))
         .route("/api/config", get(get_config).post(update_config))
+        .route("/api/credentials/verify-and-save", post(verify_and_save_credentials))
         .route("/api/status", get(get_status))
         .route("/api/check", post(start_check))
         .route("/api/sync", post(start_sync))
         .route("/api/playlists", post(list_playlists))
         .route("/api/import-playlist", post(import_playlist))
         .route("/api/cache/clear", post(clear_cache))
+        .route("/api/open-data-dir", post(open_data_dir))
         .route("/api/logs/clear", post(clear_logs))
         .with_state(controller.clone());
 

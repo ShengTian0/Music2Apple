@@ -3,85 +3,378 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>163music2Apple · 控制台</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <title>163music2Apple</title>
   <style>
     :root {
-      --bg: #f6f7f9;
+      --bg: #f4f5f8;
+      --bg-elevated: rgba(255, 255, 255, 0.84);
       --card: #ffffff;
-      --text: #18181b;
-      --muted: #64748b;
-      --border: #e5e7eb;
+      --card-subtle: #f8f9fc;
+      --text: #111827;
+      --text-soft: #374151;
+      --muted: #6b7280;
+      --border: rgba(15, 23, 42, 0.08);
+      --border-strong: rgba(15, 23, 42, 0.14);
       --accent: #e11d48;
+      --accent-2: #f43f5e;
       --accent-hover: #be123c;
-      --accent-soft: #fff1f2;
+      --accent-soft: rgba(225, 29, 72, 0.09);
+      --accent-border: rgba(225, 29, 72, 0.28);
+      --indigo: #4f46e5;
+      --indigo-soft: rgba(79, 70, 229, 0.08);
       --ok: #059669;
-      --ok-soft: #ecfdf5;
+      --ok-soft: rgba(5, 150, 105, 0.1);
       --warn: #d97706;
-      --warn-soft: #fffbeb;
+      --warn-soft: rgba(217, 119, 6, 0.11);
       --err: #dc2626;
-      --err-soft: #fef2f2;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --radius: 14px;
-      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
+      --err-soft: rgba(220, 38, 38, 0.1);
+      --input-bg: #f9fafb;
+      --log-bg: #0b1120;
+      --log-header: #111827;
+      --log-border: rgba(148, 163, 184, 0.16);
+      --ncm-bg: linear-gradient(135deg, #fff5f7 0%, #fff0f3 100%);
+      --ncm-border: #fecdd3;
+      --ncm-title: #881337;
+      --apple-bg: linear-gradient(135deg, #f3f6fc 0%, #eef2ff 100%);
+      --apple-border: #c7d2fe;
+      --apple-title: #1e293b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "JetBrains Mono", monospace;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 2px 6px rgba(15, 23, 42, 0.04), 0 12px 28px rgba(15, 23, 42, 0.05);
+      --shadow-lg: 0 24px 60px rgba(15, 23, 42, 0.18), 0 4px 14px rgba(15, 23, 42, 0.08);
+      --ring: 0 0 0 3px rgba(225, 29, 72, 0.14);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0c0e14;
+      --bg-elevated: rgba(20, 23, 33, 0.84);
+      --card: #151924;
+      --card-subtle: #1b2030;
+      --text: #f3f4f6;
+      --text-soft: #d1d5db;
+      --muted: #9ca3af;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --accent: #fb3c66;
+      --accent-2: #ff6482;
+      --accent-hover: #e11d48;
+      --accent-soft: rgba(251, 60, 102, 0.14);
+      --accent-border: rgba(251, 60, 102, 0.35);
+      --indigo: #818cf8;
+      --indigo-soft: rgba(129, 140, 248, 0.14);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --err: #f87171;
+      --err-soft: rgba(248, 113, 113, 0.14);
+      --input-bg: #0f131d;
+      --log-bg: #080b12;
+      --log-header: #0f131d;
+      --log-border: rgba(255, 255, 255, 0.08);
+      --ncm-bg: linear-gradient(135deg, rgba(225, 29, 72, 0.14) 0%, rgba(190, 18, 60, 0.08) 100%);
+      --ncm-border: rgba(251, 60, 102, 0.32);
+      --ncm-title: #fda4af;
+      --apple-bg: linear-gradient(135deg, rgba(99, 102, 241, 0.14) 0%, rgba(30, 41, 59, 0.45) 100%);
+      --apple-border: rgba(129, 140, 248, 0.3);
+      --apple-title: #c7d2fe;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.35);
+      --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.58);
+      --ring: 0 0 0 3px rgba(251, 60, 102, 0.24);
     }
 
     * { box-sizing: border-box; }
+    html, body { height: 100%; }
 
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       background:
-        radial-gradient(circle at 0% 0%, rgba(225, 29, 72, 0.06), transparent 36%),
-        radial-gradient(circle at 100% 0%, rgba(244, 63, 94, 0.05), transparent 32%),
+        radial-gradient(640px 420px at 0% 0%, rgba(225, 29, 72, 0.085), transparent 62%),
+        radial-gradient(580px 400px at 100% 0%, rgba(99, 102, 241, 0.085), transparent 62%),
+        radial-gradient(520px 360px at 50% 100%, rgba(244, 63, 94, 0.04), transparent 70%),
         var(--bg);
       color: var(--text);
       line-height: 1.5;
+      font-size: 13.5px;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Top Menu Bar (mirrors Python desktop 设置 / 关于) ── */
+    .menubar {
+      flex: 0 0 auto;
+      height: 46px;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-elevated);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 40;
+      user-select: none;
+    }
+
+    .menubar-left, .menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding-right: 10px;
+      margin-right: 4px;
+      border-right: 1px solid var(--border);
+    }
+
+    .mini-brand img {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: block;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+    }
+
+    .mini-brand span {
+      font-weight: 700;
+      font-size: 13.5px;
+      letter-spacing: -0.2px;
+    }
+
+    .menu-group {
+      position: relative;
+    }
+
+    .menu-trigger {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-soft);
+      font-size: 13px;
+      font-weight: 550;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.15s var(--ease), color 0.15s var(--ease);
+    }
+    .menu-trigger:hover, .menu-group.open .menu-trigger {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .menu-trigger svg {
+      width: 12px;
+      height: 12px;
+      opacity: 0.7;
+      transition: transform 0.18s var(--ease);
+    }
+    .menu-group.open .menu-trigger svg {
+      transform: rotate(180deg);
+    }
+
+    .menu-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      min-width: 268px;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: var(--shadow-lg);
+      display: none;
+      z-index: 60;
+    }
+    .menu-group.open .menu-dropdown {
+      display: block;
+      animation: fadeSlide 0.14s var(--ease);
+    }
+
+    .menu-item {
+      width: 100%;
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      transition: background 0.12s, color 0.12s;
+    }
+    .menu-item-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .menu-item svg {
+      width: 15px;
+      height: 15px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .menu-item:hover {
+      background: var(--card-subtle);
+      color: var(--text);
+    }
+    .menu-item:hover svg { color: var(--accent); }
+    .menu-item.danger:hover {
+      background: var(--err-soft);
+      color: var(--err);
+    }
+    .menu-item.danger:hover svg { color: var(--err); }
+    .menu-kbd {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--mono);
+      background: var(--card-subtle);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+    .menu-sep {
+      height: 1px;
+      background: var(--border);
+      margin: 5px 6px;
+    }
+
+    .menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      appearance: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text-soft);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s var(--ease);
+    }
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .icon-btn svg { width: 15px; height: 15px; }
+
+    /* ── Main Scrollable Shell ── */
+    .shell {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow-y: hidden;
+      padding: 16px 22px 18px;
     }
 
     .container {
-      max-width: 1080px;
+      max-width: 1180px;
+      height: 100%;
+      min-height: 0;
       margin: 0 auto;
-      padding: 28px 20px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
-    header {
+    .hero, .activity-bar, .stats, .tabs-bar {
+      flex-shrink: 0;
+    }
+
+    /* ── Hero Header ── */
+    .hero {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      margin-bottom: 24px;
       flex-wrap: wrap;
+      padding: 2px 2px 0;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
     }
 
-    .logo {
-      width: 42px;
-      height: 42px;
+    .logo-wrap {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      flex-shrink: 0;
+    }
+    .logo-wrap::after {
+      content: "";
+      position: absolute;
+      inset: 4px;
       border-radius: 12px;
-      background: linear-gradient(135deg, #e11d48, #fb7185);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 16px;
-      letter-spacing: -0.5px;
-      box-shadow: 0 6px 16px rgba(225, 29, 72, 0.25);
+      background: linear-gradient(135deg, #e11d48, #6366f1);
+      filter: blur(12px);
+      opacity: 0.28;
+      z-index: 0;
+    }
+    .logo-img {
+      position: relative;
+      z-index: 1;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      display: block;
+      object-fit: cover;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
     }
 
     h1 {
       margin: 0;
       font-size: 20px;
-      letter-spacing: -0.3px;
+      font-weight: 760;
+      letter-spacing: -0.4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ver-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-family: var(--mono);
     }
 
     .subtitle {
       margin: 2px 0 0;
-      font-size: 13px;
+      font-size: 12.8px;
       color: var(--muted);
     }
 
@@ -93,10 +386,22 @@
       border-radius: 999px;
       background: var(--card);
       border: 1px solid var(--border);
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--muted);
-      box-shadow: var(--shadow);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-soft);
+      box-shadow: var(--shadow-sm);
+      font-variant-numeric: tabular-nums;
+      transition: all 0.2s var(--ease);
+    }
+    .run-pill.busy {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .run-pill.err {
+      border-color: rgba(220, 38, 38, 0.3);
+      background: var(--err-soft);
+      color: var(--err);
     }
 
     .dot {
@@ -104,86 +409,244 @@
       height: 8px;
       border-radius: 50%;
       background: #94a3b8;
+      flex-shrink: 0;
     }
-    .dot.ok { background: var(--ok); }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+    .dot.err { background: var(--err); box-shadow: 0 0 0 3px var(--err-soft); }
     .dot.busy {
       background: var(--accent);
-      animation: pulse 1.1s infinite ease-in-out;
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      animation: pulse 1.15s infinite ease-in-out;
     }
     @keyframes pulse {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.8); }
+      50% { opacity: 0.45; transform: scale(0.82); }
     }
 
+    /* ── Live Progress Strip (floating hairline under menubar — zero layout shift) ── */
+    .activity-bar {
+      position: fixed;
+      top: 46px;
+      left: 0;
+      right: 0;
+      height: 3px;
+      z-index: 45;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s var(--ease);
+    }
+    .activity-bar.show { opacity: 1; }
+    .shimmer-track {
+      width: 100%;
+      height: 100%;
+      background: var(--accent-soft);
+      overflow: hidden;
+      position: relative;
+    }
+    .shimmer-bar {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 34%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, var(--accent), #fb7185, var(--indigo), transparent);
+      animation: slideIndeterminate 1.25s infinite ease-in-out;
+    }
+    .run-timer {
+      margin-left: 2px;
+      padding-left: 7px;
+      border-left: 1px solid var(--accent-border);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      opacity: 0.85;
+      display: none;
+    }
+    .run-pill.busy .run-timer { display: inline; }
+    @keyframes slideIndeterminate {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(300%); }
+    }
+
+    /* ── KPI Stat Cards ── */
     .stats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
-      margin-bottom: 18px;
+      gap: 12px;
     }
 
     .stat-card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 18px;
-      box-shadow: var(--shadow);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), border-color 0.2s var(--ease);
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--border-strong);
     }
 
+    .stat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
     .stat-label {
       font-size: 12px;
+      font-weight: 600;
       color: var(--muted);
-      margin-bottom: 6px;
     }
+    .stat-ico {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+    }
+    .stat-ico svg { width: 14px; height: 14px; }
+    .stat-ico.ncm { background: var(--accent-soft); color: var(--accent); }
+    .stat-ico.apple { background: var(--indigo-soft); color: var(--indigo); }
+    .stat-ico.sync { background: var(--ok-soft); color: var(--ok); }
+    .stat-ico.auto { background: var(--warn-soft); color: var(--warn); }
 
     .stat-value {
-      font-size: 16px;
-      font-weight: 650;
-      word-break: break-word;
+      font-size: 16.5px;
+      font-weight: 720;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      gap: 7px;
     }
 
     .stat-sub {
       margin-top: 4px;
-      font-size: 12px;
+      font-size: 11.8px;
       color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .badge {
+    .mini-progress {
+      margin-top: 7px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--card-subtle);
+      overflow: hidden;
+    }
+    .mini-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--ok), #34d399);
+      width: 0%;
+      transition: width 0.5s var(--ease);
+    }
+
+    /* ── Segmented Submenu Tabs ── */
+    .tabs-bar {
       display: inline-flex;
       align-items: center;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
+      gap: 4px;
+      padding: 5px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      box-shadow: var(--shadow-sm);
+      align-self: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
       font-weight: 600;
+      font-family: inherit;
+      padding: 8px 15px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.18s var(--ease);
     }
-    .badge.ok { background: var(--ok-soft); color: var(--ok); }
-    .badge.warn { background: var(--warn-soft); color: var(--warn); }
-    .badge.err { background: var(--err-soft); color: var(--err); }
-    .badge.neutral { background: #f1f5f9; color: #475569; }
+    .tab-btn svg { width: 15px; height: 15px; opacity: 0.78; }
+    .tab-btn:hover { color: var(--text); background: var(--card-subtle); }
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--accent);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border);
+    }
+    .tab-btn.active svg { opacity: 1; }
 
-    .grid {
-      display: grid;
-      grid-template-columns: 1.1fr 0.9fr;
-      gap: 16px;
-      margin-bottom: 16px;
+    .tab-count {
+      font-size: 11px;
+      font-weight: 650;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--card-subtle);
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      font-family: var(--mono);
+    }
+    .tab-btn.active .tab-count {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .tab-count.has-err {
+      background: var(--err-soft);
+      color: var(--err);
     }
 
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: hidden;
+      animation: fadeSlide 0.2s var(--ease);
+    }
+    .tab-panel.active { display: flex; }
+    #panel-daily { overflow-y: auto; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Cards ── */
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px 22px;
-      box-shadow: var(--shadow);
-      margin-bottom: 16px;
+      border-radius: var(--radius-lg);
+      padding: 15px 18px;
+      box-shadow: var(--shadow-md);
     }
 
-    .grid .card { margin-bottom: 0; }
+    .card-grow {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
 
     .card-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 12px;
       margin-bottom: 14px;
       flex-wrap: wrap;
     }
@@ -191,560 +654,1649 @@
     .card-title {
       margin: 0;
       font-size: 15px;
-      font-weight: 650;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
     }
 
-    .field { margin-bottom: 14px; }
-    .field:last-child { margin-bottom: 0; }
+    /* ── Form Controls ── */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 11px 18px;
+    }
+    .settings-grid .span-2 { grid-column: span 2; }
 
-    label {
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field-label {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 13px;
-      font-weight: 550;
-      margin-bottom: 6px;
+      gap: 8px;
+      font-size: 12.8px;
+      font-weight: 600;
+      color: var(--text-soft);
     }
-
     .hint {
-      font-size: 12px;
+      font-size: 11.8px;
       color: var(--muted);
       font-weight: 400;
     }
+
+    .inline-field {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .inline-field > input,
+    .inline-field > select { flex: 1 1 140px; }
 
     input[type="text"],
     input[type="password"],
     input[type="number"],
     input[type="time"],
+    input[type="search"],
     select,
     textarea {
       width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #fafafa;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--input-bg);
       color: var(--text);
       font-size: 13px;
       font-family: inherit;
-      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+      transition: border-color 0.16s var(--ease), background 0.16s var(--ease), box-shadow 0.16s var(--ease);
+    }
+
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      padding-right: 34px;
+      cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 11px center;
+      background-size: 14px;
     }
 
     textarea {
       font-family: var(--mono);
       resize: vertical;
-      min-height: 76px;
+      min-height: 70px;
+      line-height: 1.45;
     }
 
     input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: var(--accent);
-      background: #fff;
-      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+      background: var(--card);
+      box-shadow: var(--ring);
     }
 
-    .row-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .inline-actions {
+    .param-group {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin-top: 6px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .param-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-soft);
+    }
+    .param-item input {
+      width: 78px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
     }
 
-    .link-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-size: 12px;
-      padding: 2px 4px;
+    /* ── Crisp iOS Toggle Switch ── */
+    .switch-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
       cursor: pointer;
+      user-select: none;
+      font-size: 13px;
+      font-weight: 550;
+      color: var(--text);
     }
-    .link-btn:hover { color: var(--text); }
-    .link-btn.danger:hover { color: var(--err); }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+    .slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: #cbd5e1;
+      border: 1px solid rgba(15, 23, 42, 0.06);
+      transition: background 0.2s var(--ease);
+    }
+    html[data-theme="dark"] .slider { background: #374151; border-color: rgba(255,255,255,0.08); }
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+      transition: transform 0.2s var(--ease);
+    }
+    .switch input:checked + .slider {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(16px);
+    }
+    .switch input:focus-visible + .slider {
+      box-shadow: var(--ring);
+    }
 
+    /* ── Prominent Check Pill (for Force Rebuild) ── */
+    .force-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--card-subtle);
+      cursor: pointer;
+      user-select: none;
+      font-size: 12.8px;
+      font-weight: 600;
+      color: var(--text-soft);
+      transition: all 0.16s var(--ease);
+    }
+    .force-pill:has(input:checked) {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .force-pill input {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      border-radius: 5px;
+      border: 1.8px solid #94a3b8;
+      background: var(--card);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s var(--ease);
+    }
+    .force-pill input:checked {
+      border-color: var(--accent);
+      background: var(--accent);
+    }
+    .force-pill input:checked::after {
+      content: "";
+      width: 9px;
+      height: 5px;
+      border-left: 2px solid #fff;
+      border-bottom: 2px solid #fff;
+      transform: rotate(-45deg) translateY(-1px);
+    }
+
+    /* ── Buttons ── */
     .actions-bar {
       display: flex;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
     }
+    .spacer { flex: 1 1 auto; }
 
     .btn {
       appearance: none;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       background: var(--card);
       color: var(--text);
-      padding: 9px 16px;
-      border-radius: 10px;
+      padding: 8.5px 15px;
+      border-radius: var(--radius-sm);
       font-size: 13px;
       font-weight: 600;
+      font-family: inherit;
       cursor: pointer;
-      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.16s var(--ease);
+      white-space: nowrap;
     }
-    .btn:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
-    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+    .btn:hover:not(:disabled) {
+      background: var(--card-subtle);
+      transform: translateY(-1px);
+      box-shadow: var(--shadow-sm);
+    }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .btn.primary {
-      background: var(--accent);
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
       color: #fff;
-      border-color: var(--accent);
+      border-color: transparent;
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.26);
     }
     .btn.primary:hover:not(:disabled) {
-      background: var(--accent-hover);
-      border-color: var(--accent-hover);
+      background: linear-gradient(135deg, var(--accent-hover), var(--accent));
+      box-shadow: 0 6px 16px rgba(225, 29, 72, 0.34);
     }
 
     .btn.soft {
       background: var(--accent-soft);
       color: var(--accent);
-      border-color: #fecdd3;
+      border-color: var(--accent-border);
     }
-    .btn.soft:hover:not(:disabled) { background: #ffe4e6; }
+    .btn.soft:hover:not(:disabled) {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
 
-    .toggle {
+    .btn.ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 10px;
+      font-size: 12.5px;
+    }
+    .btn.ghost:hover:not(:disabled) {
+      color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: none;
+      transform: none;
+    }
+
+    .btn.guide-pill {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1.5px solid var(--accent-2);
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .btn.guide-pill:hover {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .btn.sm {
+      padding: 5.5px 11px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    .link-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 550;
+      padding: 3px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .link-btn:hover { background: rgba(15, 23, 42, 0.05); color: var(--text); }
+    html[data-theme="dark"] .link-btn:hover { background: rgba(255, 255, 255, 0.08); }
+    .link-btn.danger:hover { background: var(--err-soft); color: var(--err); }
+
+    /* ── Badges & Chips ── */
+    .badge {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      cursor: pointer;
-      user-select: none;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 650;
+      white-space: nowrap;
     }
-    .toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+    .badge.err { background: var(--err-soft); color: var(--err); }
+    .badge.indigo { background: var(--indigo-soft); color: var(--indigo); }
+    .badge.neutral { background: var(--card-subtle); color: var(--muted); border: 1px solid var(--border); }
 
-    details.guide {
-      margin-top: 12px;
-      border-radius: 10px;
-      background: #f8fafc;
-      border: 1px dashed #cbd5e1;
-      padding: 10px 14px;
-      font-size: 12.5px;
-      color: #334155;
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
     }
-    details.guide summary {
-      cursor: pointer;
-      font-weight: 600;
-      color: var(--text);
-    }
-    details.guide ol {
-      margin: 8px 0 0;
-      padding-left: 18px;
-    }
-    details.guide li { margin-bottom: 4px; }
 
     .filters {
       display: inline-flex;
-      gap: 6px;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
     }
     .chip {
+      appearance: none;
       border: 1px solid var(--border);
-      background: #fff;
+      background: var(--card-subtle);
       color: var(--muted);
       font-size: 12px;
-      padding: 4px 10px;
+      font-weight: 550;
+      padding: 4.5px 11px;
       border-radius: 999px;
       cursor: pointer;
+      transition: all 0.14s var(--ease);
     }
+    .chip:hover { color: var(--text); border-color: var(--border-strong); }
     .chip.active {
       background: var(--accent-soft);
-      border-color: #fecdd3;
+      border-color: var(--accent-border);
       color: var(--accent);
-      font-weight: 600;
+      font-weight: 650;
     }
 
+    .search-box {
+      position: relative;
+      width: 220px;
+      max-width: 100%;
+    }
+    .search-box svg {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 14px;
+      height: 14px;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .search-box input {
+      padding: 6px 10px 6px 30px;
+      font-size: 12.5px;
+      border-radius: 999px;
+    }
+
+    /* ── Tables ── */
     .table-wrap {
-      overflow-x: auto;
-      max-height: 360px;
+      flex: 1 1 0;
+      min-height: 0;
+      overflow: auto;
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: var(--radius-md);
+      background: var(--card);
     }
 
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12.5px;
+      font-size: 12.8px;
     }
     th, td {
       text-align: left;
-      padding: 9px 12px;
-      border-bottom: 1px solid #f1f5f9;
-      vertical-align: top;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
     }
     th {
       position: sticky;
       top: 0;
-      background: #f8fafc;
+      background: var(--card-subtle);
       color: var(--muted);
-      font-weight: 600;
-      z-index: 1;
+      font-size: 11.8px;
+      font-weight: 650;
+      letter-spacing: 0.2px;
+      z-index: 2;
+      white-space: nowrap;
     }
-    tr:last-child td { border-bottom: none; }
+    tbody tr {
+      transition: background 0.12s;
+    }
+    tbody tr:hover {
+      background: var(--card-subtle);
+    }
+    tbody tr.selectable { cursor: pointer; }
+    tbody tr.selected {
+      background: var(--accent-soft);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .song-title {
+      font-weight: 650;
+      color: var(--text);
+    }
+    .song-meta {
+      font-size: 11.8px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .apple-link {
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 600;
+      transition: color 0.14s;
+    }
+    .apple-link:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .score-cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 650;
+      font-size: 12px;
+    }
+    .score-track {
+      width: 48px;
+      height: 5px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .score-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
 
     .empty {
       text-align: center;
       color: var(--muted);
-      padding: 26px 12px;
+      padding: 40px 16px;
       font-size: 13px;
     }
 
+    /* ── Log Terminal ── */
+    .terminal-card {
+      background: var(--log-bg);
+      border: 1px solid var(--log-border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .terminal-head {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: var(--log-header);
+      border-bottom: 1px solid var(--log-border);
+      font-size: 11.5px;
+      color: #94a3b8;
+      font-family: var(--mono);
+    }
+    .traffic-dots {
+      display: inline-flex;
+      gap: 6px;
+      margin-right: 10px;
+    }
+    .traffic-dots span {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
     .log-box {
-      background: #0f172a;
-      color: #e2e8f0;
-      border-radius: 10px;
+      flex: 1 1 0;
+      min-height: 0;
+      overflow-y: auto;
       padding: 12px 14px;
       font-family: var(--mono);
       font-size: 12px;
-      line-height: 1.55;
-      height: 220px;
-      overflow-y: auto;
+      line-height: 1.6;
+      color: #e2e8f0;
       white-space: pre-wrap;
       word-break: break-word;
     }
+    .log-line {
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+    .log-line:hover { background: rgba(255, 255, 255, 0.04); }
     .log-ERROR { color: #fca5a5; }
     .log-WARNING { color: #fcd34d; }
+    .log-DEBUG { color: #94a3b8; }
     .log-INFO { color: #e2e8f0; }
 
-    .toast {
-      position: fixed;
-      right: 20px;
-      bottom: 20px;
-      background: #18181b;
-      color: #fff;
-      padding: 10px 16px;
-      border-radius: 10px;
-      font-size: 13px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
-      opacity: 0;
-      transform: translateY(10px);
-      pointer-events: none;
-      transition: all 0.2s;
-      z-index: 50;
-    }
-    .toast.show { opacity: 1; transform: translateY(0); }
-    .toast.err { background: var(--err); }
-    .toast.ok { background: var(--ok); }
-
+    /* ── Modals ── */
     .modal-mask {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.45);
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       display: none;
       place-items: center;
       z-index: 100;
       padding: 20px;
     }
-    .modal-mask.show { display: grid; }
+    .modal-mask.show {
+      display: grid;
+      animation: fadeOnly 0.16s ease;
+    }
+    @keyframes fadeOnly {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
     .modal {
       width: 100%;
-      max-width: 380px;
-      background: #fff;
-      border-radius: var(--radius);
-      padding: 22px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+      max-width: 560px;
+      max-height: calc(100vh - 48px);
+      overflow-y: auto;
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow-lg);
+      animation: popIn 0.2s var(--ease);
+    }
+    .modal.sm { max-width: 430px; }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .modal-title {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 740;
+    }
+    .modal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
     }
 
-    @media (max-width: 860px) {
-      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .grid { grid-template-columns: 1fr; }
+    /* ── Credentials Distinct Zones (mirrors Python main) ── */
+    .cred-zone {
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
     }
-    @media (max-width: 520px) {
-      .stats, .row-2 { grid-template-columns: 1fr; }
+    .cred-zone.ncm {
+      background: var(--ncm-bg);
+      border: 1px solid var(--ncm-border);
+    }
+    .cred-zone.apple {
+      background: var(--apple-bg);
+      border: 1px solid var(--apple-border);
+    }
+    .cred-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: nowrap;
+    }
+    .cred-title-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 720;
+      font-size: 13.5px;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .cred-status {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      flex-shrink: 0;
+      white-space: nowrap;
+      font-size: 11.8px;
+      color: var(--muted);
+    }
+    .cred-mask {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .cred-zone.ncm .cred-title-group { color: var(--ncm-title); }
+    .cred-zone.apple .cred-title-group { color: var(--apple-title); }
+
+    .platform-tag {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .platform-tag.ncm { background: #e11d48; }
+    .platform-tag.apple { background: #1e293b; }
+    html[data-theme="dark"] .platform-tag.apple { background: #6366f1; }
+
+    .cred-ops {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .input-eye-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-eye-wrap input {
+      padding-right: 38px;
+    }
+    .eye-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.14s, color 0.14s;
+    }
+    .eye-btn:hover {
+      background: rgba(15, 23, 42, 0.06);
+      color: var(--text);
+    }
+    html[data-theme="dark"] .eye-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+    }
+    .eye-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+    .cred-note {
+      margin: 0;
+      font-size: 11.8px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .verify-box {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 13px;
+      border-radius: 11px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      border: 1px solid var(--border);
+      background: var(--card-subtle);
+    }
+    .verify-box.show { display: block; animation: fadeSlide 0.16s var(--ease); }
+    .verify-box.ok { background: var(--ok-soft); border-color: rgba(5, 150, 105, 0.3); color: var(--ok); }
+    .verify-box.err { background: var(--err-soft); border-color: rgba(220, 38, 38, 0.3); color: var(--err); }
+    .verify-box.pending { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+    .verify-box .v-row { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; color: var(--text-soft); }
+    .verify-box .v-row:first-child { margin-top: 0; }
+
+    /* ── About Modal ── */
+    .about-hero {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .about-hero img {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+    }
+    .info-grid {
+      background: var(--card-subtle);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 12px 15px;
+      display: grid;
+      grid-template-columns: 76px 1fr;
+      gap: 9px 14px;
+      font-size: 12.8px;
+    }
+    .info-grid .k { color: var(--muted); font-weight: 550; }
+    .info-grid a {
+      color: var(--accent);
+      text-decoration: none;
+      word-break: break-all;
+    }
+    .info-grid a:hover { text-decoration: underline; }
+
+    .guide-step {
+      background: var(--card-subtle);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      font-size: 12.8px;
+      line-height: 1.6;
+    }
+    .guide-step strong.step-h {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 13.5px;
+    }
+    code {
+      font-family: var(--mono);
+      font-size: 11.8px;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--border);
+    }
+
+    /* ── Toast ── */
+    .toast-stack {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 200;
+      pointer-events: none;
+    }
+    .toast {
+      background: #18181b;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 550;
+      box-shadow: var(--shadow-lg);
+      animation: toastIn 0.22s var(--ease);
+      max-width: 380px;
+      word-break: break-word;
+    }
+    .toast.err { background: var(--err); }
+    .toast.ok { background: var(--ok); }
+    .toast.warn { background: var(--warn); color: #fff; }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ── Import bottom bar ── */
+    .import-footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .import-footer .name-field {
+      flex: 1 1 220px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .import-footer .name-field label {
+      font-size: 12.6px;
+      font-weight: 600;
+      color: var(--text-soft);
+      white-space: nowrap;
+    }
+
+    /* ── Scrollbar polish ── */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.55); }
+
+    @media (max-width: 960px) {
+      .shell { overflow-y: auto; }
+      .container { height: auto; }
+      .tab-panel, .card-grow { overflow: visible; }
+      .table-wrap { min-height: 260px; max-height: 420px; }
+      .terminal-card { min-height: 260px; max-height: 420px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .settings-grid { grid-template-columns: 1fr; }
+      .settings-grid .span-2 { grid-column: auto; }
+    }
+    @media (max-width: 600px) {
+      .stats { grid-template-columns: 1fr; }
+      .shell { padding: 12px; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="brand">
-        <div class="logo">163</div>
-        <div>
-          <h1>163music2Apple 控制台</h1>
-          <p class="subtitle">网易云每日推荐 → Apple Music 固定歌单（先建新、再删旧，零残留）</p>
+  <!-- 顶部菜单栏（与原 Python 版完全一致：设置 / 关于） -->
+  <nav class="menubar" aria-label="主菜单">
+    <div class="menubar-left">
+      <div class="menu-group" id="menuSettings">
+        <button type="button" class="menu-trigger" onclick="toggleMenu('menuSettings', event)">
+          设置
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="menu-dropdown" role="menu">
+          <button type="button" class="menu-item" onclick="closeMenus(); openCredentialsModal()">
+            <span class="menu-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+              凭证配置...
+            </span>
+            <span class="menu-kbd">Ctrl+,</span>
+          </button>
+          <div class="menu-sep"></div>
+          <button type="button" class="menu-item" onclick="closeMenus(); clearCache('match')">
+            <span class="menu-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              清理匹配缓存（match_cache.json）
+            </span>
+          </button>
+          <button type="button" class="menu-item" onclick="closeMenus(); clearCache('token')">
+            <span class="menu-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              清理 Token 缓存（dev_token_cache.json）
+            </span>
+          </button>
+          <div class="menu-sep"></div>
+          <button type="button" class="menu-item danger" onclick="closeMenus(); clearCache('all')">
+            <span class="menu-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m10 11 4 4"/><path d="m14 11-4 4"/><path d="M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14"/></svg>
+              一键清理全部缓存
+            </span>
+          </button>
         </div>
       </div>
-      <div class="run-pill" id="runPill">
-        <span class="dot" id="runDot"></span>
-        <span id="runText">空闲</span>
-      </div>
-    </header>
 
-    <section class="stats">
-      <div class="stat-card">
-        <div class="stat-label">网易云音乐</div>
-        <div class="stat-value" id="statNcm">未检测</div>
-        <div class="stat-sub" id="statNcmSub">—</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Apple Music</div>
-        <div class="stat-value" id="statApple">未检测</div>
-        <div class="stat-sub" id="statAppleSub">—</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">上次同步</div>
-        <div class="stat-value" id="statLastSync">尚未同步</div>
-        <div class="stat-sub" id="statLastSyncSub">—</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">内置定时同步</div>
-        <div class="stat-value" id="statAuto">未开启</div>
-        <div class="stat-sub" id="statAutoSub">可配合系统 systemd / 计划任务</div>
-      </div>
-    </section>
-
-    <div class="grid">
-      <section class="card">
-        <div class="card-header">
-          <h2 class="card-title">凭证配置</h2>
-          <span class="badge neutral">仅保存于本地 .env</span>
+      <div class="menu-group" id="menuAbout">
+        <button type="button" class="menu-trigger" onclick="toggleMenu('menuAbout', event)">
+          关于
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="menu-dropdown" role="menu">
+          <button type="button" class="menu-item" onclick="closeMenus(); openAboutModal()">
+            <span class="menu-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+              关于 163music2Apple
+            </span>
+          </button>
         </div>
+      </div>
+    </div>
 
-        <div class="field">
-          <label for="ncmCookie">
-            <span>NCM_COOKIE（网易云）</span>
-            <span class="hint" id="ncmStatusHint">未配置</span>
-          </label>
-          <textarea id="ncmCookie" placeholder="留空表示保持现有值；粘贴 MUSIC_U=... 或整段请求头 Cookie" autocomplete="off" spellcheck="false"></textarea>
-          <div class="inline-actions">
-            <button type="button" class="link-btn" onclick="toggleMask('ncmCookie', this)">隐藏/显示</button>
-            <button type="button" class="link-btn danger" onclick="clearSecret('ncm')">清空已保存</button>
+    <div class="menubar-right">
+      <button type="button" class="icon-btn" id="themeToggle" title="切换浅色 / 深色主题" onclick="toggleTheme()">
+        <svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg id="iconSun" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+      </button>
+    </div>
+  </nav>
+
+  <main class="shell">
+    <div class="container">
+      <!-- 顶部品牌区 -->
+      <header class="hero">
+        <div class="brand">
+          <div class="logo-wrap">
+            <img class="logo-img" src="icon.png" alt="163music2Apple 图标">
+          </div>
+          <div>
+            <h1>
+              <span id="appHeadline">163music2Apple 桌面端</span>
+              <span class="ver-tag">v2.0.0</span>
+            </h1>
+            <p class="subtitle">网易云每日推荐 → Apple Music 固定歌单</p>
           </div>
         </div>
+        <div class="run-pill" id="runPill">
+          <span class="dot" id="runDot"></span>
+          <span id="runText">空闲</span>
+          <span class="run-timer" id="activityTimer">0.0s</span>
+        </div>
+      </header>
 
-        <div class="field">
-          <label for="appleToken">
-            <span>APPLE_MEDIA_USER_TOKEN（Apple Music）</span>
-            <span class="hint" id="appleStatusHint">未配置</span>
-          </label>
-          <textarea id="appleToken" placeholder="留空表示保持现有值；粘贴 media-user-token 的值" autocomplete="off" spellcheck="false"></textarea>
-          <div class="inline-actions">
-            <button type="button" class="link-btn" onclick="toggleMask('appleToken', this)">隐藏/显示</button>
-            <button type="button" class="link-btn danger" onclick="clearSecret('apple')">清空已保存</button>
+      <!-- 顶部细流光进度条（悬浮定位，不占页面高度） -->
+      <div class="activity-bar" id="activityBar">
+        <div class="shimmer-track"><div class="shimmer-bar"></div></div>
+      </div>
+
+      <!-- 4 张 KPI 状态卡片 -->
+      <section class="stats">
+        <div class="stat-card">
+          <div class="stat-top">
+            <span class="stat-label">网易云音乐</span>
+            <span class="stat-ico ncm">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </span>
           </div>
+          <div class="stat-value" id="statNcm">待检测</div>
+          <div class="stat-sub" id="statNcmSub">启动后自动检测</div>
         </div>
 
-        <details class="guide">
-          <summary>去哪里复制这两个值？（Chrome / Edge 中文界面）</summary>
-          <ol>
-            <li><strong>NCM_COOKIE</strong>：登录 <code>music.163.com</code> → 按 <code>F12</code> → 切到「应用程序」→「Cookie」→ <code>https://music.163.com</code> → 筛选 <code>MUSIC_U</code> 并复制值（约 150～300 字符），填写为 <code>MUSIC_U=你的值</code>。</li>
-            <li><strong>APPLE_MEDIA_USER_TOKEN</strong>：登录 <code>music.apple.com</code> → 按 <code>F12</code> → 切到「应用程序」→「Cookie」→ <code>https://music.apple.com</code> → 筛选 <code>media-user-token</code> 并复制值。</li>
-          </ol>
-        </details>
+        <div class="stat-card">
+          <div class="stat-top">
+            <span class="stat-label">Apple Music</span>
+            <span class="stat-ico apple">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3z"/></svg>
+            </span>
+          </div>
+          <div class="stat-value" id="statApple">待检测</div>
+          <div class="stat-sub" id="statAppleSub">启动后自动检测</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span class="stat-label">上次同步</span>
+            <span class="stat-ico sync">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            </span>
+          </div>
+          <div class="stat-value" id="statLastSync">尚未同步</div>
+          <div class="stat-sub" id="statLastSyncSub">—</div>
+          <div class="mini-progress"><div class="mini-progress-fill" id="syncRateBar"></div></div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span class="stat-label">内置定时同步</span>
+            <span class="stat-ico auto">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+            </span>
+          </div>
+          <div class="stat-value" id="statAuto">未开启</div>
+          <div class="stat-sub" id="statAutoSub">关闭窗口可最小化到托盘</div>
+        </div>
       </section>
 
-      <section class="card">
-        <div class="card-header">
-          <h2 class="card-title">同步与定时设置</h2>
+      <!-- 主功能标签页（与原 Python 版一致：日推同步与定时 / 歌单导入 / 匹配明细 / 运行日志） -->
+      <div class="tabs-bar" role="tablist">
+        <button type="button" class="tab-btn active" role="tab" data-tab="daily" onclick="switchTab('daily')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          日推同步与定时
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="import" onclick="switchTab('import')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          歌单导入
+          <span class="tab-count" id="tabPlaylistCount" style="display:none;">0</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="match" onclick="switchTab('match')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          匹配明细
+          <span class="tab-count" id="tabMatchCount" style="display:none;">0</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="logs" onclick="switchTab('logs')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          运行日志
+          <span class="tab-count" id="tabLogCount" style="display:none;">0</span>
+        </button>
+      </div>
+
+      <!-- Tab 1: 日推同步与定时 -->
+      <section class="tab-panel active" id="panel-daily">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">同步与定时设置</h2>
+            <span class="hint">按 <span class="menu-kbd">Ctrl+S</span> 快速保存</span>
+          </div>
+
+          <div class="settings-grid">
+            <div class="field">
+              <div class="field-label">
+                <label for="storefront">Apple Music 地区</label>
+                <span class="hint">（建议保持默认）</span>
+              </div>
+              <select id="storefront">
+                <option value="cn">中国区 (cn)</option>
+                <option value="us">美区 (us)</option>
+                <option value="hk">港区 (hk)</option>
+                <option value="tw">台湾地区 (tw)</option>
+                <option value="jp">日区 (jp)</option>
+                <option value="sg">新加坡 (sg)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <div class="field-label">
+                <label for="playlistName">固定歌单名称</label>
+              </div>
+              <input type="text" id="playlistName" placeholder="网易云每日推荐">
+            </div>
+
+            <div class="field span-2">
+              <div class="field-label">
+                <label for="playlistDesc">歌单描述模板</label>
+                <span class="hint">支持 <code>{date}</code> 占位符</span>
+              </div>
+              <input type="text" id="playlistDesc" placeholder="由网易云音乐每日推荐自动同步（更新时间：{date}）">
+            </div>
+
+            <div class="field">
+              <div class="field-label">
+                <span>匹配与限速</span>
+                <span class="hint">（建议保持默认）</span>
+              </div>
+              <div class="param-group">
+                <span class="param-item">
+                  <span>最低分</span>
+                  <input type="number" id="minScore" min="0" max="100" step="1" value="55">
+                </span>
+                <span class="param-item">
+                  <span>间隔(秒)</span>
+                  <input type="number" id="requestDelay" min="0" max="10" step="0.05" value="0.8">
+                </span>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-label">
+                <span>定时任务</span>
+              </div>
+              <div class="inline-field">
+                <label class="switch-row">
+                  <span class="switch">
+                    <input type="checkbox" id="autoEnabled">
+                    <span class="slider"></span>
+                  </span>
+                  <span>启用每日自动同步</span>
+                </label>
+                <input type="time" id="autoTime" value="06:10" style="max-width: 120px; flex: 0 0 auto;">
+              </div>
+            </div>
+
+            <div class="field span-2" id="autostartRow" style="display: none;">
+              <div class="field-label">
+                <span>系统自启</span>
+              </div>
+              <label class="switch-row">
+                <span class="switch">
+                  <input type="checkbox" id="autostartEnabled" onchange="toggleAutostart(this.checked)">
+                  <span class="slider"></span>
+                </span>
+                <span>开机自动启动（静默驻留托盘）</span>
+              </label>
+            </div>
+
+            <div class="field span-2" id="webTokenField">
+              <div class="field-label">
+                <label for="webAccessToken">控制台访问口令（可选）</label>
+                <span class="hint" id="webTokenHint">公网/服务器建议设置</span>
+              </div>
+              <input type="password" id="webAccessToken" placeholder="留空不修改；设置后访问本页面需输入口令">
+            </div>
+          </div>
         </div>
 
-        <div class="row-2">
-          <div class="field">
-            <label for="storefront">Apple Music 地区</label>
-            <select id="storefront">
-              <option value="cn">中国区 (cn)</option>
-              <option value="us">美区 (us)</option>
-              <option value="hk">港区 (hk)</option>
-              <option value="tw">台湾地区 (tw)</option>
-              <option value="jp">日区 (jp)</option>
-              <option value="sg">新加坡 (sg)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="playlistName">固定歌单名称</label>
-            <input type="text" id="playlistName" placeholder="网易云每日推荐">
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="playlistDesc">歌单描述模板 <span class="hint">支持 {date}</span></label>
-          <input type="text" id="playlistDesc" placeholder="由网易云音乐每日推荐自动同步（更新时间：{date}）">
-        </div>
-
-        <div class="row-2">
-          <div class="field">
-            <label for="minScore">最低匹配分 (0~100)</label>
-            <input type="number" id="minScore" min="0" max="100" step="1" value="55">
-          </div>
-          <div class="field">
-            <label for="requestDelay">请求间隔 (秒)</label>
-            <input type="number" id="requestDelay" min="0" max="10" step="0.05" value="0.25">
-          </div>
-        </div>
-
-        <div class="row-2">
-          <div class="field">
-            <label class="toggle" style="margin-top: 22px;">
-              <input type="checkbox" id="autoEnabled">
-              <span>启用内置每日自动同步</span>
+        <div class="card" style="padding: 13px 18px;">
+          <div class="actions-bar">
+            <button type="button" class="btn" id="btnSave" onclick="saveConfig()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              保存配置
+            </button>
+            <button type="button" class="btn soft" id="btnDryRun" onclick="startTask('dry_run')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              试运行（预览匹配）
+            </button>
+            <button type="button" class="btn primary" id="btnSync" onclick="startTask('sync')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              立即同步
+            </button>
+            <label class="force-pill">
+              <input type="checkbox" id="forceSync">
+              <span>强制重建歌单</span>
             </label>
-          </div>
-          <div class="field">
-            <label for="autoTime">每日同步时间</label>
-            <input type="time" id="autoTime" value="06:10">
+            <span class="spacer"></span>
+            <button type="button" class="btn ghost" onclick="openCredentialsModal()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+              凭证配置（设置）
+            </button>
           </div>
         </div>
+      </section>
 
-        <div class="field" id="autostartRow" style="display: none;">
-          <label class="toggle">
-            <input type="checkbox" id="autostartEnabled" onchange="toggleAutostart(this.checked)">
-            <span>开机自动启动（静默驻留系统托盘）</span>
-          </label>
+      <!-- Tab 2: 歌单导入 -->
+      <section class="tab-panel" id="panel-import">
+        <div class="card card-grow">
+          <div class="inline-field" style="margin-bottom: 12px;">
+            <span style="font-size:13px;font-weight:650;color:var(--text-soft);white-space:nowrap;">歌单链接 / ID</span>
+            <input type="text" id="playlistRef" placeholder="粘贴网易云歌单分享链接（含 163cn.tv 短链、分享文案）或数字 ID">
+            <button type="button" class="btn" id="btnLoadPlaylists" onclick="loadUserPlaylists()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              读取账号歌单
+            </button>
+          </div>
+
+          <div class="toolbar-row">
+            <span class="hint" id="plHint">点击「读取账号歌单」可从已创建/已收藏的歌单中选择，或直接在上方粘贴链接</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="search-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" id="plSearch" placeholder="搜索歌单..." oninput="renderUserPlaylists(userPlaylists)">
+              </div>
+              <div class="filters">
+                <button type="button" class="chip active" data-pl-filter="all" onclick="setPlaylistFilter('all', this)">全部</button>
+                <button type="button" class="chip" data-pl-filter="created" onclick="setPlaylistFilter('created', this)">我创建的</button>
+                <button type="button" class="chip" data-pl-filter="subscribed" onclick="setPlaylistFilter('subscribed', this)">我收藏的</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:74px;">类型</th>
+                  <th>歌单名称</th>
+                  <th style="width:78px;">曲目数</th>
+                  <th style="width:160px;">创建者</th>
+                  <th style="width:126px;">歌单 ID</th>
+                </tr>
+              </thead>
+              <tbody id="userPlaylistBody">
+                <tr><td colspan="5" class="empty">点击右上角「读取账号歌单」，或直接在上方粘贴分享链接 / ID</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="import-footer">
+            <div class="name-field">
+              <label for="playlistTargetName">Apple Music 新歌单名</label>
+              <input type="text" id="playlistTargetName" placeholder="留空则自动使用网易云原歌单名称">
+            </div>
+            <label class="switch-row">
+              <span class="switch">
+                <input type="checkbox" id="replaceExisting">
+                <span class="slider"></span>
+              </span>
+              <span>同名时替换旧歌单</span>
+            </label>
+            <button type="button" class="btn soft" id="btnImportDry" onclick="startImport(true)">预览匹配</button>
+            <button type="button" class="btn primary" id="btnImportRun" onclick="startImport(false)">导入为新播放列表</button>
+          </div>
         </div>
+      </section>
 
-        <div class="field" id="webTokenField">
-          <label for="webAccessToken">控制台访问口令（可选）<span class="hint" id="webTokenHint">公网/服务器建议设置</span></label>
-          <input type="password" id="webAccessToken" placeholder="留空不修改；设置后访问本页面需输入口令">
+      <!-- Tab 3: 匹配明细 -->
+      <section class="tab-panel" id="panel-match">
+        <div class="card card-grow">
+          <div class="toolbar-row">
+            <span class="hint" id="matchSummary">点击「试运行」或「立即同步」后显示匹配明细</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="search-box">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" id="matchSearch" placeholder="搜索歌名 / 歌手..." oninput="renderMatchTable(lastMatchResults)">
+              </div>
+              <div class="filters">
+                <button type="button" class="chip active" data-match-filter="all" onclick="setMatchFilter('all', this)">全部</button>
+                <button type="button" class="chip" data-match-filter="ok" onclick="setMatchFilter('ok', this)">已匹配</button>
+                <button type="button" class="chip" data-match-filter="miss" onclick="setMatchFilter('miss', this)">未匹配</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:48px;">#</th>
+                  <th>网易云歌曲</th>
+                  <th>Apple Music 匹配</th>
+                  <th style="width:120px;">分数</th>
+                  <th style="width:94px;">状态</th>
+                </tr>
+              </thead>
+              <tbody id="matchBody">
+                <tr><td colspan="5" class="empty">点击「试运行」或「立即同步」后这里会显示每首歌的匹配结果</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: 运行日志 -->
+      <section class="tab-panel" id="panel-logs">
+        <div class="card card-grow">
+          <div class="toolbar-row">
+            <div class="filters">
+              <button type="button" class="chip active" data-log-filter="ALL" onclick="setLogFilter('ALL', this)">全部</button>
+              <button type="button" class="chip" data-log-filter="INFO" onclick="setLogFilter('INFO', this)">INFO</button>
+              <button type="button" class="chip" data-log-filter="WARNING" onclick="setLogFilter('WARNING', this)">WARNING</button>
+              <button type="button" class="chip" data-log-filter="ERROR" onclick="setLogFilter('ERROR', this)">ERROR</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="search-box" style="width:190px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" id="logSearch" placeholder="过滤日志..." oninput="renderLogs(lastLogs)">
+              </div>
+              <button type="button" class="btn sm" onclick="copyLogs()">复制日志</button>
+              <button type="button" class="btn sm" onclick="clearLogs()">清空日志</button>
+            </div>
+          </div>
+
+          <div class="terminal-card">
+            <div class="terminal-head">
+              <span style="display:inline-flex;align-items:center;">
+                <span class="traffic-dots">
+                  <span style="background:#ef4444;"></span>
+                  <span style="background:#f59e0b;"></span>
+                  <span style="background:#10b981;"></span>
+                </span>
+                runtime.log
+              </span>
+              <span id="logMeta">0 行</span>
+            </div>
+            <div class="log-box" id="logBox">等待操作...</div>
+          </div>
         </div>
       </section>
     </div>
+  </main>
 
-    <section class="card">
-      <div class="actions-bar">
-        <button class="btn primary" id="btnSave" onclick="saveConfig()">保存配置</button>
-        <button class="btn" id="btnCheck" onclick="startTask('check')">检测凭证</button>
-        <button class="btn soft" id="btnDryRun" onclick="startTask('dry_run')">试运行（预览匹配）</button>
-        <button class="btn primary" id="btnSync" onclick="startTask('sync')">立即同步</button>
-        <button class="btn" id="btnClearCache" onclick="clearCache('all')">清理缓存</button>
-        <label class="toggle" style="margin-left: 6px;">
-          <input type="checkbox" id="forceSync">
-          <span>强制重建歌单</span>
-        </label>
+  <!-- 凭证配置弹窗（红/蓝双区区分 + 醒目获取教程按钮） -->
+  <div class="modal-mask" id="credentialsModal" onclick="maskClose(event, 'credentialsModal')">
+    <div class="modal" style="max-width: 660px;">
+      <div class="modal-head">
+        <h2 class="modal-title">凭证配置</h2>
+        <button type="button" class="btn guide-pill" onclick="openGuideModal()">? 获取教程</button>
       </div>
-    </section>
 
-    <section class="card" id="playlistImportCard">
-      <div class="card-header">
-        <h2 class="card-title">导入网易云歌单</h2>
-        <div class="actions-bar">
-          <button class="btn" id="btnLoadPlaylists" onclick="loadUserPlaylists()">读取我的歌单</button>
+      <!-- 区域 1：网易云音乐 -->
+      <div class="cred-zone ncm">
+        <div class="cred-head">
+          <span class="cred-title-group">
+            <span class="platform-tag ncm">网易云</span>
+            <span>网易云音乐（NCM_COOKIE）</span>
+          </span>
+          <span class="cred-status" id="ncmStatusHint">未配置</span>
         </div>
-      </div>
-
-      <div class="row-2">
-        <div class="field">
-          <label for="playlistRef">歌单分享链接 / 短链 / ID</label>
-          <input type="text" id="playlistRef" placeholder="支持 https://music.163.com/#/playlist?id=... 或 163cn.tv 短链或纯数字 ID">
+        <div class="input-eye-wrap">
+          <input type="password" id="ncmCookie" placeholder="留空保持现有值；粘贴 MUSIC_U=... 或整段 Cookie" autocomplete="off" spellcheck="false">
+          <button type="button" class="eye-btn" title="显示内容" aria-label="显示或隐藏 NCM_COOKIE" onclick="toggleInputMask('ncmCookie', this)">
+            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="m14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            <svg class="icon-eye-on" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
         </div>
-        <div class="field">
-          <label for="playlistTargetName">Apple Music 新歌单名称（可选）</label>
-          <input type="text" id="playlistTargetName" placeholder="留空默认沿用网易云原歌单名">
+        <div class="cred-ops">
+          <button type="button" class="btn sm" onclick="openExternal('https://music.163.com')">打开网易云音乐</button>
+          <button type="button" class="link-btn danger" onclick="clearSecret('ncm')">清空已保存</button>
         </div>
+        <p class="cred-note">说明：网易云扫码登录接口存在风控限制（8821 / -462），暂不支持自动登录，请在系统浏览器登录 music.163.com 后手动复制 MUSIC_U=... 或整段 Cookie。</p>
       </div>
 
-      <div class="actions-bar" style="margin-top: 12px; margin-bottom: 12px;">
-        <button class="btn soft" id="btnImportDry" onclick="startImport(true)">预览歌单匹配</button>
-        <button class="btn primary" id="btnImportRun" onclick="startImport(false)">导入到 Apple Music</button>
-        <label class="toggle" style="margin-left: 6px;">
-          <input type="checkbox" id="replaceExisting">
-          <span>若存在同名歌单则替换旧歌单</span>
-        </label>
-      </div>
-
-      <div class="table-wrap" id="userPlaylistWrap" style="display: none;">
-        <table>
-          <thead>
-            <tr>
-              <th>歌单名称</th>
-              <th style="width: 78px;">类型</th>
-              <th style="width: 78px;">曲目数</th>
-              <th>创建者</th>
-            </tr>
-          </thead>
-          <tbody id="userPlaylistBody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">匹配明细</h2>
-        <div class="filters">
-          <button class="chip active" data-filter="all" onclick="setFilter('all', this)">全部</button>
-          <button class="chip" data-filter="ok" onclick="setFilter('ok', this)">已匹配</button>
-          <button class="chip" data-filter="miss" onclick="setFilter('miss', this)">未匹配</button>
+      <!-- 区域 2：Apple Music -->
+      <div class="cred-zone apple">
+        <div class="cred-head">
+          <span class="cred-title-group">
+            <span class="platform-tag apple">Apple</span>
+            <span>Apple Music（media-user-token）</span>
+          </span>
+          <span class="cred-status" id="appleStatusHint">未配置</span>
         </div>
+        <div class="input-eye-wrap">
+          <input type="password" id="appleToken" placeholder="留空保持现有值；粘贴 media-user-token 的值" autocomplete="off" spellcheck="false">
+          <button type="button" class="eye-btn" title="显示内容" aria-label="显示或隐藏 media-user-token" onclick="toggleInputMask('appleToken', this)">
+            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="m14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            <svg class="icon-eye-on" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+        <div class="cred-ops">
+          <button type="button" class="btn sm" onclick="openExternal('https://music.apple.com')">打开 Apple Music</button>
+          <button type="button" class="link-btn danger" onclick="clearSecret('apple')">清空已保存</button>
+        </div>
+        <p class="cred-note">说明：Apple ID 登录存在严格风控与双重验证，暂不支持自动登录，请在系统浏览器登录 music.apple.com 后手动复制 media-user-token。</p>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th style="width:48px;">#</th>
-              <th>网易云日推</th>
-              <th>Apple Music 匹配</th>
-              <th style="width:86px;">分数</th>
-              <th style="width:86px;">状态</th>
-            </tr>
-          </thead>
-          <tbody id="matchBody">
-            <tr><td colspan="5" class="empty">点击「试运行」或「立即同步」后这里会显示每首歌的匹配结果</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
 
-    <section class="card">
-      <div class="card-header">
-        <h2 class="card-title">运行日志</h2>
-        <button class="btn" style="padding: 5px 12px; font-size: 12px;" onclick="clearLogs()">清空日志</button>
-      </div>
-      <div class="log-box" id="logBox">等待操作...</div>
-    </section>
-  </div>
+      <p class="cred-note" style="margin-top: 6px;">提示：凭证仅保存到程序同目录的 .env 文件（POSIX 权限 0600），不会上传；点击「检测并保存」后仅在校验通过时写入。</p>
 
-  <div class="toast" id="toast"></div>
+      <div class="verify-box" id="credVerifyBox"></div>
 
-  <div class="modal-mask" id="authModal">
-    <div class="modal">
-      <h2 class="card-title" style="margin-bottom: 8px;">请输入控制台访问口令</h2>
-      <p class="hint" style="margin: 0 0 12px;">当前服务启用了 WEB_ACCESS_TOKEN 保护。</p>
-      <div class="field">
-        <input type="password" id="authInput" placeholder="输入访问口令" onkeydown="if(event.key==='Enter') submitAuth()">
+      <div class="modal-foot">
+        <button type="button" class="btn primary" id="btnVerifySave" onclick="verifyAndSaveCredentials()">检测并保存</button>
+        <button type="button" class="btn" onclick="closeModal('credentialsModal')">关闭</button>
       </div>
-      <button class="btn primary" style="width:100%;" onclick="submitAuth()">进入控制台</button>
     </div>
   </div>
+
+  <!-- 获取教程弹窗 -->
+  <div class="modal-mask" id="guideModal" onclick="maskClose(event, 'guideModal')">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 class="modal-title">获取凭证教程（Chrome / Edge 中文界面）</h2>
+      </div>
+      <div class="guide-step">
+        <strong class="step-h"><span class="platform-tag ncm">1</span> NCM_COOKIE（网易云音乐）</strong>
+        登录 <a href="#" class="apple-link" onclick="event.preventDefault(); openExternal('https://music.163.com')">https://music.163.com</a>
+        → 按 <code>F12</code> → 切到「应用程序」→「Cookie」→ <code>https://music.163.com</code>
+        → 筛选 <code>MUSIC_U</code> 并复制值（约 150~300 字符），填入 <code>MUSIC_U=你的值</code>。
+      </div>
+      <div class="guide-step">
+        <strong class="step-h"><span class="platform-tag apple">2</span> APPLE_MEDIA_USER_TOKEN（Apple Music）</strong>
+        登录 <a href="#" class="apple-link" onclick="event.preventDefault(); openExternal('https://music.apple.com')">https://music.apple.com</a>
+        → 按 <code>F12</code> → 切到「应用程序」→「Cookie」→ <code>https://music.apple.com</code>
+        → 筛选 <code>media-user-token</code> 并复制值。
+      </div>
+      <p class="cred-note">提示：不要把 Cookie 或 Token 发给他人；如果浏览器看不到「应用程序」，可点击开发者工具标签栏右侧的 <code>»</code> 展开。</p>
+      <div class="modal-foot">
+        <button type="button" class="btn primary" onclick="closeModal('guideModal')">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关于弹窗 -->
+  <div class="modal-mask" id="aboutModal" onclick="maskClose(event, 'aboutModal')">
+    <div class="modal sm">
+      <div class="about-hero">
+        <img src="icon.png" alt="163music2Apple">
+        <div>
+          <h2 class="modal-title" style="margin-bottom: 3px;">163music2Apple <span class="ver-tag">v2.0.0</span></h2>
+          <p class="subtitle" style="margin:0;">网易云每日推荐自动同步 &amp; 歌单导入 Apple Music 工具</p>
+        </div>
+      </div>
+
+      <div class="info-grid">
+        <span class="k">作者</span>
+        <span>ShengTian0</span>
+        <span class="k">开源协议</span>
+        <span>GNU GPL-3.0</span>
+        <span class="k">项目主页</span>
+        <a href="#" onclick="event.preventDefault(); openExternal('https://github.com/ShengTian0/163music2Apple')">https://github.com/ShengTian0/163music2Apple</a>
+        <span class="k">运行方式</span>
+        <span id="aboutRuntime">基于 Rust 构建（Tauri v2 原生桌面端，零监听端口）</span>
+        <span class="k">支持平台</span>
+        <span>Windows / Linux (Ubuntu) / macOS</span>
+        <span class="k">数据目录</span>
+        <span id="aboutDataDir" style="font-family:var(--mono);font-size:11.6px;word-break:break-all;">—</span>
+      </div>
+
+      <p class="cred-note" style="margin-top: 12px;">说明：本工具仅在本地调用接口，不会上传你的 Cookie 或 Token。开源项目仅供学习交流。</p>
+      <div class="modal-foot">
+        <button type="button" class="btn" onclick="openDataDir()">打开数据目录</button>
+        <button type="button" class="btn primary" onclick="closeModal('aboutModal')">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 首次使用 / 通用确认弹窗 -->
+  <div class="modal-mask" id="confirmModal" onclick="maskClose(event, 'confirmModal')">
+    <div class="modal sm">
+      <div class="modal-head">
+        <h2 class="modal-title" id="confirmTitle">确认操作</h2>
+      </div>
+      <p id="confirmBody" style="margin: 0; font-size: 13.2px; color: var(--text-soft); white-space: pre-line; line-height: 1.6;"></p>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="confirmCancelBtn">取消</button>
+        <button type="button" class="btn primary" id="confirmOkBtn">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Web 访问口令弹窗 -->
+  <div class="modal-mask" id="authModal">
+    <div class="modal sm">
+      <div class="modal-head">
+        <h2 class="modal-title">请输入控制台访问口令</h2>
+      </div>
+      <p class="hint" style="margin: 0 0 12px;">当前服务启用了 WEB_ACCESS_TOKEN 保护。</p>
+      <input type="password" id="authInput" placeholder="输入访问口令" onkeydown="if(event.key==='Enter') submitAuth()">
+      <div class="modal-foot">
+        <button type="button" class="btn primary" style="width:100%;" onclick="submitAuth()">进入控制台</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
 
   <script>
-    const isTauri = Boolean(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke);
+    const HAS_TAURI_IPC = Boolean(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke);
     const tauriInvoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 
-    let accessToken = sessionStorage.getItem("n2a_token") || "";
-    let currentFilter = "all";
-    let lastMatchResults = [];
-    let pollTimer = null;
-    const maskedState = { ncmCookie: false, appleToken: false };
+    // Safe storage helpers: WebKitGTK on tauri://localhost may throw SecurityError
+    // when accessing sessionStorage/localStorage. Fall back cleanly to memory.
+    const memoryStorage = Object.create(null);
+    function safeStorageGet(kind, key, fallback = "") {
+      try {
+        const store = kind === "session" ? window.sessionStorage : window.localStorage;
+        const val = store ? store.getItem(key) : null;
+        if (val !== null && val !== undefined) return val;
+      } catch (_) {}
+      const memKey = `${kind}:${key}`;
+      return Object.prototype.hasOwnProperty.call(memoryStorage, memKey) ? memoryStorage[memKey] : fallback;
+    }
+    function safeStorageSet(kind, key, value) {
+      memoryStorage[`${kind}:${key}`] = String(value);
+      try {
+        const store = kind === "session" ? window.sessionStorage : window.localStorage;
+        if (store) store.setItem(key, String(value));
+      } catch (_) {}
+    }
 
-    if (isTauri) {
-      const autostartRow = document.getElementById("autostartRow");
-      const webTokenField = document.getElementById("webTokenField");
-      if (autostartRow) autostartRow.style.display = "block";
-      if (webTokenField) webTokenField.style.display = "none";
+    var accessToken = safeStorageGet("session", "n2a_token", "");
+    var currentTab = "daily";
+    var currentMatchFilter = "all";
+    var currentPlaylistFilter = "all";
+    var currentLogFilter = "ALL";
+    var selectedPlaylistId = "";
+    var lastMatchResults = [];
+    var userPlaylists = [];
+    var lastLogs = [];
+    var lastPlaylistsSig = "";
+    var lastMatchSig = "";
+    var lastLogsSig = "";
+    var currentConfig = null;
+    var pollTimer = null;
+    var lastWasRunning = false;
+    var taskStartedAt = 0;
+    var taskTimerHandle = null;
+    var initialAutoChecked = false;
+    var confirmResolver = null;
+
+    window.addEventListener("error", (ev) => {
+      console.error("Frontend error:", ev.error || ev.message);
+      try { showToast(`界面脚本异常: ${ev.message || ev.error}`, "err"); } catch (_) {}
+    });
+
+    // ── Theme Setup ──
+    function applyTheme(theme) {
+      const dark = theme === "dark";
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      const moon = document.getElementById("iconMoon");
+      const sun = document.getElementById("iconSun");
+      if (moon) moon.style.display = dark ? "none" : "block";
+      if (sun) sun.style.display = dark ? "block" : "none";
+      safeStorageSet("local", "n2a_theme", dark ? "dark" : "light");
+    }
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(cur === "dark" ? "light" : "dark");
+    }
+    applyTheme(safeStorageGet("local", "n2a_theme", "light"));
+
+    // ── Platform-specific labels ──
+    if (HAS_TAURI_IPC) {
+      document.getElementById("autostartRow").style.display = "flex";
+      document.getElementById("webTokenField").style.display = "none";
+      document.getElementById("appHeadline").textContent = "163music2Apple 桌面端";
+      document.getElementById("aboutRuntime").textContent = "基于 Rust 构建（Tauri v2 原生桌面端，零监听端口）";
+    } else {
+      document.getElementById("appHeadline").textContent = "163music2Apple 控制台";
+      document.getElementById("aboutRuntime").textContent = "基于 Rust 构建（Axum Web 控制台，单文件部署）";
+      document.getElementById("statAutoSub").textContent = "可配合系统 systemd / 计划任务";
     }
 
     function escapeHtml(str) {
-      return String(str || "")
+      return String(str ?? "")
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;");
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
     }
 
     function showToast(msg, type = "") {
-      const el = document.getElementById("toast");
+      const stack = document.getElementById("toastStack");
+      const el = document.createElement("div");
+      el.className = "toast " + type;
       el.textContent = msg;
-      el.className = "toast show " + type;
-      clearTimeout(el._t);
-      el._t = setTimeout(() => { el.className = "toast"; }, 2800);
+      stack.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(8px)";
+        el.style.transition = "all 0.18s ease";
+        setTimeout(() => el.remove(), 200);
+      }, 2800);
     }
 
+    function showConfirm({ title = "确认操作", body = "", okText = "确定", cancelText = "取消" }) {
+      return new Promise((resolve) => {
+        confirmResolver = resolve;
+        document.getElementById("confirmTitle").textContent = title;
+        document.getElementById("confirmBody").textContent = body;
+        const okBtn = document.getElementById("confirmOkBtn");
+        const cancelBtn = document.getElementById("confirmCancelBtn");
+        okBtn.textContent = okText;
+        cancelBtn.textContent = cancelText;
+        okBtn.onclick = () => closeConfirm(true);
+        cancelBtn.onclick = () => closeConfirm(false);
+        openModal("confirmModal");
+      });
+    }
+    function closeConfirm(val) {
+      closeModal("confirmModal");
+      if (confirmResolver) {
+        const fn = confirmResolver;
+        confirmResolver = null;
+        fn(val);
+      }
+    }
+
+    // ── Menus & Modals ──
+    function toggleMenu(id, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const target = document.getElementById(id);
+      if (!target) return;
+      const willOpen = !target.classList.contains("open");
+      closeMenus();
+      if (willOpen) target.classList.add("open");
+    }
+    function closeMenus() {
+      document.querySelectorAll(".menu-group.open").forEach((m) => m.classList.remove("open"));
+    }
+    document.addEventListener("click", closeMenus);
+
+    function openModal(id) {
+      document.getElementById(id).classList.add("show");
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("show");
+    }
+    function maskClose(ev, id) {
+      if (ev.target.id === id) {
+        if (id === "confirmModal") closeConfirm(false);
+        else closeModal(id);
+      }
+    }
+    function openCredentialsModal() {
+      const box = document.getElementById("credVerifyBox");
+      if (box) {
+        box.className = "verify-box";
+        box.innerHTML = "";
+      }
+      loadConfig().catch(() => {});
+      openModal("credentialsModal");
+    }
+    function openGuideModal() { openModal("guideModal"); }
+    function openAboutModal() {
+      if (currentConfig && currentConfig.data_dir) {
+        document.getElementById("aboutDataDir").textContent = currentConfig.data_dir;
+      }
+      openModal("aboutModal");
+    }
+
+    // ── Tabs ──
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === tab);
+      });
+      document.querySelectorAll(".tab-panel").forEach((p) => {
+        p.classList.toggle("active", p.id === `panel-${tab}`);
+      });
+    }
+
+    // ── Keyboard Shortcuts ──
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeMenus();
+        ["confirmModal", "guideModal", "aboutModal", "credentialsModal"].forEach((id) => {
+          if (document.getElementById(id).classList.contains("show")) {
+            if (id === "confirmModal") closeConfirm(false);
+            else closeModal(id);
+          }
+        });
+        return;
+      }
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      if (e.key === ",") {
+        e.preventDefault();
+        openCredentialsModal();
+      } else if (e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (document.getElementById("credentialsModal").classList.contains("show")) verifyAndSaveCredentials();
+        else saveConfig();
+      } else if (["1", "2", "3", "4"].includes(e.key)) {
+        const order = ["daily", "import", "match", "logs"];
+        const target = order[Number(e.key) - 1];
+        if (target && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
+          e.preventDefault();
+          switchTab(target);
+        }
+      }
+    });
+
+    // ── API Wrapper ──
     async function apiFetch(url, options = {}) {
       const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
       if (accessToken) headers["X-Access-Token"] = accessToken;
       const resp = await fetch(url, Object.assign({}, options, { headers }));
       if (resp.status === 401) {
-        document.getElementById("authModal").classList.add("show");
+        openModal("authModal");
         throw new Error("需要输入访问口令");
       }
       const data = await resp.json().catch(() => ({}));
@@ -752,36 +2304,87 @@
       return data;
     }
 
-    function toggleMask(id, btn) {
+    async function openExternal(url) {
+      if (HAS_TAURI_IPC) {
+        try {
+          await tauriInvoke("open_external_url", { url });
+        } catch (err) {
+          showToast(String(err), "err");
+        }
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    }
+
+    async function openDataDir() {
+      try {
+        if (HAS_TAURI_IPC) {
+          await tauriInvoke("open_data_dir");
+          showToast("已打开数据目录", "ok");
+        } else {
+          const res = await apiFetch("/api/open-data-dir", { method: "POST", body: "{}" });
+          if (res.ok) showToast(`已打开数据目录：${res.data_dir}`, "ok");
+          else showToast(`数据目录路径：${res.data_dir}`, "warn");
+        }
+      } catch (err) {
+        showToast(err.message || String(err), "err");
+      }
+    }
+
+    function toggleInputMask(id, btn) {
       const el = document.getElementById(id);
-      maskedState[id] = !maskedState[id];
-      el.style.webkitTextSecurity = maskedState[id] ? "disc" : "none";
-      btn.textContent = maskedState[id] ? "显示内容" : "隐藏内容";
+      if (!el) return;
+      const show = el.type === "password";
+      el.type = show ? "text" : "password";
+      if (btn) {
+        const off = btn.querySelector(".icon-eye-off");
+        const on = btn.querySelector(".icon-eye-on");
+        if (off) off.style.display = show ? "none" : "block";
+        if (on) on.style.display = show ? "block" : "none";
+        btn.title = show ? "隐藏内容" : "显示内容";
+      }
     }
 
     async function submitAuth() {
       accessToken = document.getElementById("authInput").value.trim();
-      sessionStorage.setItem("n2a_token", accessToken);
-      document.getElementById("authModal").classList.remove("show");
+      safeStorageSet("session", "n2a_token", accessToken);
+      closeModal("authModal");
       await bootstrap();
     }
 
+    // ── Config Loading & Saving ──
+    function updateUnconfiguredCards(cfg) {
+      if (!cfg.has_ncm_cookie) {
+        document.getElementById("statNcm").innerHTML = `<span class="badge warn">未配置</span>`;
+        document.getElementById("statNcmSub").textContent = "首次使用请先配置账号凭证";
+      }
+      if (!cfg.has_apple_token) {
+        document.getElementById("statApple").innerHTML = `<span class="badge warn">未配置</span>`;
+        document.getElementById("statAppleSub").textContent = "首次使用请先配置账号凭证";
+      }
+    }
+
     function applyConfigToForm(cfg) {
+      currentConfig = cfg;
       document.getElementById("ncmStatusHint").innerHTML = cfg.has_ncm_cookie
-        ? `<span class="badge ok">已保存</span> ${escapeHtml(cfg.ncm_cookie_mask)}`
+        ? `<span class="cred-mask" title="${escapeHtml(cfg.ncm_cookie_mask)}">${escapeHtml(cfg.ncm_cookie_mask)}</span><span class="badge ok">已保存</span>`
         : `<span class="badge warn">未配置</span>`;
       document.getElementById("appleStatusHint").innerHTML = cfg.has_apple_token
-        ? `<span class="badge ok">已保存</span> ${escapeHtml(cfg.apple_token_mask)}`
+        ? `<span class="cred-mask" title="${escapeHtml(cfg.apple_token_mask)}">${escapeHtml(cfg.apple_token_mask)}</span><span class="badge ok">已保存</span>`
         : `<span class="badge warn">未配置</span>`;
-      document.getElementById("webTokenHint").textContent = cfg.has_web_access_token
-        ? "已启用口令保护"
-        : "公网/服务器建议设置";
+      const webHint = document.getElementById("webTokenHint");
+      if (webHint) {
+        webHint.textContent = cfg.has_web_access_token ? "已启用口令保护" : "公网/服务器建议设置";
+      }
+      if (cfg.data_dir) {
+        document.getElementById("aboutDataDir").textContent = cfg.data_dir;
+      }
 
       document.getElementById("storefront").value = cfg.apple_storefront || "cn";
       document.getElementById("playlistName").value = cfg.apple_playlist_name || "网易云每日推荐";
       document.getElementById("playlistDesc").value = cfg.apple_playlist_description || "";
       document.getElementById("minScore").value = cfg.min_match_score ?? 55;
-      document.getElementById("requestDelay").value = cfg.request_delay ?? 0.25;
+      document.getElementById("requestDelay").value = cfg.request_delay ?? 0.8;
       document.getElementById("autoEnabled").checked = Boolean(cfg.auto_sync_enabled);
       document.getElementById("autoTime").value = cfg.auto_sync_time || "06:10";
 
@@ -792,16 +2395,15 @@
         statAutoSub.textContent = cfg.next_auto_run ? `下次：${cfg.next_auto_run}` : "等待触发";
       } else {
         statAuto.textContent = "未开启";
-        statAutoSub.textContent = "可开启内置定时或用 systemd";
+        statAutoSub.textContent = HAS_TAURI_IPC ? "关闭窗口可最小化到托盘" : "可配合系统 systemd / 计划任务";
       }
+      updateUnconfiguredCards(cfg);
     }
 
     async function loadConfig() {
-      const cfg = isTauri
-        ? await tauriInvoke("get_config")
-        : await apiFetch("/api/config");
+      const cfg = HAS_TAURI_IPC ? await tauriInvoke("get_config") : await apiFetch("/api/config");
       applyConfigToForm(cfg);
-      if (isTauri) {
+      if (HAS_TAURI_IPC) {
         try {
           const enabled = await tauriInvoke("get_autostart");
           document.getElementById("autostartEnabled").checked = Boolean(enabled);
@@ -809,10 +2411,11 @@
           console.warn("读取开机自启状态失败:", err);
         }
       }
+      return cfg;
     }
 
     async function toggleAutostart(enabled) {
-      if (!isTauri) return;
+      if (!HAS_TAURI_IPC) return;
       try {
         const res = await tauriInvoke("set_autostart", { enabled: Boolean(enabled) });
         document.getElementById("autostartEnabled").checked = Boolean(res);
@@ -824,8 +2427,6 @@
 
     async function saveConfig() {
       const payload = {
-        ncm_cookie: document.getElementById("ncmCookie").value.trim(),
-        apple_media_user_token: document.getElementById("appleToken").value.trim(),
         apple_storefront: document.getElementById("storefront").value,
         apple_playlist_name: document.getElementById("playlistName").value.trim(),
         apple_playlist_description: document.getElementById("playlistDesc").value.trim(),
@@ -836,14 +2437,12 @@
         web_access_token: document.getElementById("webAccessToken").value.trim(),
       };
       try {
-        const res = isTauri
+        const res = HAS_TAURI_IPC
           ? await tauriInvoke("update_config", { payload })
           : await apiFetch("/api/config", { method: "POST", body: JSON.stringify(payload) });
-        document.getElementById("ncmCookie").value = "";
-        document.getElementById("appleToken").value = "";
         if (payload.web_access_token) {
           accessToken = payload.web_access_token;
-          sessionStorage.setItem("n2a_token", accessToken);
+          safeStorageSet("session", "n2a_token", accessToken);
         }
         document.getElementById("webAccessToken").value = "";
         applyConfigToForm(res.config);
@@ -853,14 +2452,82 @@
       }
     }
 
+    async function verifyAndSaveCredentials() {
+      const ncm = document.getElementById("ncmCookie").value.trim();
+      const apple = document.getElementById("appleToken").value.trim();
+      const box = document.getElementById("credVerifyBox");
+      const btn = document.getElementById("btnVerifySave");
+
+      const hasExistingNcm = Boolean(currentConfig && currentConfig.has_ncm_cookie);
+      const hasExistingApple = Boolean(currentConfig && currentConfig.has_apple_token);
+      if (!ncm && !hasExistingNcm && !apple && !hasExistingApple) {
+        box.className = "verify-box show err";
+        box.innerHTML = "<strong>请先填入凭证</strong><div class=\"v-row\">请粘贴网易云 NCM_COOKIE 与 Apple Music media-user-token 后再检测保存。</div>";
+        showToast("请先填入网易云与 Apple Music 凭证", "warn");
+        return;
+      }
+
+      const payload = {};
+      if (ncm) payload.ncm_cookie = ncm;
+      if (apple) payload.apple_media_user_token = apple;
+
+      btn.disabled = true;
+      btn.textContent = "正在检测凭证...";
+      box.className = "verify-box show pending";
+      box.innerHTML = "<strong>正在联网校验网易云与 Apple Music 凭证...</strong><div class=\"v-row\">仅在两项凭证均验证通过后才会写入 .env。</div>";
+      scheduleNextPoll(350);
+
+      try {
+        const res = HAS_TAURI_IPC
+          ? await tauriInvoke("verify_and_save_credentials", { payload })
+          : await apiFetch("/api/credentials/verify-and-save", { method: "POST", body: JSON.stringify(payload) });
+
+        const n = res.report.netease;
+        const a = res.report.apple;
+        const nLine = n.ok
+          ? `<span class="badge ok">通过</span> 网易云：${escapeHtml(n.nickname)} (UID: ${escapeHtml(n.user_id)})`
+          : `<span class="badge err">失败</span> 网易云：${escapeHtml(n.message)}`;
+        const aLine = a.ok
+          ? `<span class="badge ok">通过</span> Apple Music：${escapeHtml(a.message)}（${a.playlist_count} 个歌单）`
+          : `<span class="badge err">失败</span> Apple Music：${escapeHtml(a.message)}`;
+
+        if (res.ok) {
+          document.getElementById("ncmCookie").value = "";
+          document.getElementById("appleToken").value = "";
+          applyConfigToForm(res.config);
+          box.className = "verify-box show ok";
+          box.innerHTML = `<strong>${escapeHtml(res.message)}</strong><div class="v-row">${nLine}</div><div class="v-row">${aLine}</div>`;
+          showToast(res.message, "ok");
+        } else {
+          box.className = "verify-box show err";
+          box.innerHTML = `<strong>检测未通过，未保存到 .env</strong><div class="v-row">${nLine}</div><div class="v-row">${aLine}</div>`;
+          showToast("凭证检测未通过，未保存", "err");
+        }
+        await pollStatus();
+      } catch (err) {
+        const msg = err.message || String(err);
+        box.className = "verify-box show err";
+        box.innerHTML = `<strong>检测失败，未保存</strong><div class="v-row">${escapeHtml(msg)}</div>`;
+        showToast(msg, "err");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "检测并保存";
+      }
+    }
+
     async function clearSecret(which) {
       const label = which === "ncm" ? "NCM_COOKIE" : "APPLE_MEDIA_USER_TOKEN";
-      if (!confirm(`确定要清空已保存的 ${label} 吗？`)) return;
-      const body = which === "ncm" ? { clear_ncm_cookie: true } : { clear_apple_token: true };
+      const ok = await showConfirm({
+        title: "清空凭证",
+        body: `确定要清空已保存的 ${label} 吗？`,
+        okText: "确认清空",
+      });
+      if (!ok) return;
+      const payload = which === "ncm" ? { clear_ncm_cookie: true } : { clear_apple_token: true };
       try {
-        const res = isTauri
-          ? await tauriInvoke("update_config", { payload: body })
-          : await apiFetch("/api/config", { method: "POST", body: JSON.stringify(body) });
+        const res = HAS_TAURI_IPC
+          ? await tauriInvoke("update_config", { payload })
+          : await apiFetch("/api/config", { method: "POST", body: JSON.stringify(payload) });
         applyConfigToForm(res.config);
         showToast(`已清空 ${label}`, "ok");
       } catch (err) {
@@ -868,28 +2535,50 @@
       }
     }
 
+    async function clearCache(target = "all") {
+      const labels = {
+        match: "匹配缓存（match_cache.json）",
+        token: "Apple Token 缓存（dev_token_cache.json）",
+        all: "全部缓存（匹配缓存 + Apple Token 缓存）",
+      };
+      const label = labels[target] || "缓存";
+      const ok = await showConfirm({
+        title: "确认清理缓存",
+        body: `确定要清理 ${label} 吗？\n\n清理后不会影响 .env 凭证和已同步歌单；下次匹配将重新向 Apple Music 搜索。`,
+        okText: "立即清理",
+      });
+      if (!ok) return;
+      try {
+        const res = HAS_TAURI_IPC
+          ? await tauriInvoke("clear_cache", { target })
+          : await apiFetch("/api/cache/clear", { method: "POST", body: JSON.stringify({ target }) });
+        const kb = ((res.freed_bytes || 0) / 1024).toFixed(1);
+        if ((res.removed || 0) === 0) {
+          showToast(`${label} 当前为空，无需清理`);
+        } else {
+          showToast(`已清理 ${res.removed} 个文件，释放 ${kb} KB`, "ok");
+        }
+        await pollStatus();
+      } catch (err) {
+        showToast(err.message || String(err), "err");
+      }
+    }
+
+    // ── Tasks ──
     async function startTask(action) {
       try {
         if (action === "check") {
-          if (isTauri) {
-            await tauriInvoke("start_check");
-          } else {
-            await apiFetch("/api/check", { method: "POST", body: "{}" });
-          }
+          if (HAS_TAURI_IPC) await tauriInvoke("start_check");
+          else await apiFetch("/api/check", { method: "POST", body: "{}" });
           showToast("开始检测凭证...");
         } else {
           const dryRun = action === "dry_run";
           const force = document.getElementById("forceSync").checked;
-          if (isTauri) {
-            await tauriInvoke("start_sync", { dryRun, force });
-          } else {
-            await apiFetch("/api/sync", {
-              method: "POST",
-              body: JSON.stringify({ dry_run: dryRun, force }),
-            });
-          }
+          if (HAS_TAURI_IPC) await tauriInvoke("start_sync", { dryRun, force });
+          else await apiFetch("/api/sync", { method: "POST", body: JSON.stringify({ dry_run: dryRun, force }) });
           showToast(dryRun ? "开始试运行匹配..." : "开始同步到 Apple Music...");
         }
+        scheduleNextPoll(300);
         await pollStatus();
       } catch (err) {
         showToast(err.message || String(err), "err");
@@ -898,12 +2587,10 @@
 
     async function loadUserPlaylists() {
       try {
-        if (isTauri) {
-          await tauriInvoke("list_playlists");
-        } else {
-          await apiFetch("/api/playlists", { method: "POST", body: "{}" });
-        }
+        if (HAS_TAURI_IPC) await tauriInvoke("list_playlists");
+        else await apiFetch("/api/playlists", { method: "POST", body: "{}" });
         showToast("正在读取网易云账号歌单...");
+        scheduleNextPoll(300);
         await pollStatus();
       } catch (err) {
         showToast(err.message || String(err), "err");
@@ -915,155 +2602,310 @@
       const targetName = document.getElementById("playlistTargetName").value.trim();
       const replaceExisting = document.getElementById("replaceExisting").checked;
       if (!playlistRef) {
-        showToast("请输入网易云歌单分享链接或 ID", "err");
+        showToast("请先粘贴网易云歌单分享链接/ID，或在列表中选择一个歌单", "warn");
         return;
       }
       try {
-        if (isTauri) {
-          await tauriInvoke("import_playlist", {
-            playlistRef,
-            targetName,
-            dryRun,
-            replaceExisting,
-          });
+        if (HAS_TAURI_IPC) {
+          await tauriInvoke("import_playlist", { playlistRef, targetName, dryRun, replaceExisting });
         } else {
           await apiFetch("/api/import-playlist", {
             method: "POST",
-            body: JSON.stringify({
-              playlist_ref: playlistRef,
-              target_name: targetName,
-              dry_run: dryRun,
-              replace_existing: replaceExisting,
-            }),
+            body: JSON.stringify({ playlist_ref: playlistRef, target_name: targetName, dry_run: dryRun, replace_existing: replaceExisting }),
           });
         }
         showToast(dryRun ? "开始预览歌单匹配..." : "开始导入歌单到 Apple Music...");
+        scheduleNextPoll(300);
         await pollStatus();
       } catch (err) {
         showToast(err.message || String(err), "err");
       }
     }
 
-    async function clearCache(target = "all") {
-      if (!confirm("确定清理本地匹配与 Token 缓存吗？（不会删除同步状态 state.json）")) return;
-      try {
-        const res = isTauri
-          ? await tauriInvoke("clear_cache", { target })
-          : await apiFetch("/api/cache/clear", {
-              method: "POST",
-              body: JSON.stringify({ target }),
-            });
-        showToast(`已清理 ${res.removed || 0} 个缓存文件`, "ok");
-        await pollStatus();
-      } catch (err) {
-        showToast(err.message || String(err), "err");
-      }
+    // ── Playlists Table ──
+    function setPlaylistFilter(filter, btn) {
+      currentPlaylistFilter = filter;
+      document.querySelectorAll("[data-pl-filter]").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      renderUserPlaylists(userPlaylists);
     }
 
-    function selectPlaylistRowByIndex(idx) {
-      const pl = (window._userPlaylists || [])[idx];
+    function selectPlaylistById(pid) {
+      const pl = userPlaylists.find((x) => x.playlist_id === pid);
       if (!pl) return;
+      selectedPlaylistId = pl.playlist_id;
       document.getElementById("playlistRef").value = pl.playlist_id;
-      const targetEl = document.getElementById("playlistTargetName");
-      if (!targetEl.value.trim()) targetEl.value = pl.name;
-      showToast(`已选择歌单：${pl.name}`);
+      document.getElementById("playlistTargetName").value = pl.name;
+      renderUserPlaylists(userPlaylists);
+      showToast(`已选中歌单：${pl.name}`);
     }
 
     function renderUserPlaylists(items) {
-      const wrap = document.getElementById("userPlaylistWrap");
+      userPlaylists = Array.isArray(items) ? items : [];
       const body = document.getElementById("userPlaylistBody");
-      window._userPlaylists = Array.isArray(items) ? items : [];
-      if (!window._userPlaylists.length) {
-        wrap.style.display = "none";
+      const countBadge = document.getElementById("tabPlaylistCount");
+      const hint = document.getElementById("plHint");
+
+      if (!userPlaylists.length) {
+        countBadge.style.display = "none";
+        body.innerHTML = `<tr><td colspan="5" class="empty">点击右上角「读取账号歌单」，或直接在上方粘贴分享链接 / ID</td></tr>`;
         return;
       }
-      wrap.style.display = "block";
-      body.innerHTML = window._userPlaylists.map((pl, idx) => {
+
+      const createdCnt = userPlaylists.filter((p) => !p.subscribed).length;
+      const subCnt = userPlaylists.length - createdCnt;
+      countBadge.style.display = "inline-flex";
+      countBadge.textContent = String(userPlaylists.length);
+      hint.textContent = `已读取 ${userPlaylists.length} 个歌单（创建 ${createdCnt} / 收藏 ${subCnt}），点击任意行即可选中导入`;
+
+      const kw = (document.getElementById("plSearch").value || "").trim().toLowerCase();
+      const sig = `${userPlaylists.length}|${currentPlaylistFilter}|${selectedPlaylistId}|${kw}|${userPlaylists[0]?.playlist_id || ""}|${userPlaylists[userPlaylists.length - 1]?.playlist_id || ""}`;
+      if (sig === lastPlaylistsSig) return;
+      lastPlaylistsSig = sig;
+
+      const filtered = userPlaylists.filter((pl) => {
+        if (currentPlaylistFilter === "created" && pl.subscribed) return false;
+        if (currentPlaylistFilter === "subscribed" && !pl.subscribed) return false;
+        if (kw && !`${pl.name} ${pl.creator_name} ${pl.playlist_id}`.toLowerCase().includes(kw)) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        body.innerHTML = `<tr><td colspan="5" class="empty">没有符合筛选条件的歌单</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = filtered.map((pl) => {
         const tag = pl.subscribed
-          ? `<span class="badge neutral">收藏</span>`
+          ? `<span class="badge indigo">收藏</span>`
           : `<span class="badge ok">创建</span>`;
+        const selCls = pl.playlist_id === selectedPlaylistId ? "selected" : "";
         const safeId = escapeHtml(pl.playlist_id);
-        const safeName = escapeHtml(pl.name);
-        return `<tr style="cursor:pointer;" onclick="selectPlaylistRowByIndex(${idx})">
-          <td><strong>${safeName}</strong><br><span class="hint">ID: ${safeId}</span></td>
+        return `<tr class="selectable ${selCls}" data-pid="${safeId}" onclick="selectPlaylistById(this.dataset.pid)">
           <td>${tag}</td>
-          <td>${pl.track_count}</td>
-          <td>${escapeHtml(pl.creator_name || "—")}</td>
+          <td><span class="song-title">${escapeHtml(pl.name)}</span></td>
+          <td style="font-variant-numeric:tabular-nums;">${pl.track_count}</td>
+          <td class="hint">${escapeHtml(pl.creator_name || "—")}</td>
+          <td style="font-family:var(--mono);font-size:12px;color:var(--muted);">${safeId}</td>
         </tr>`;
       }).join("");
     }
 
-    async function clearLogs() {
-      try {
-        if (isTauri) {
-          await tauriInvoke("clear_logs");
-        } else {
-          await apiFetch("/api/logs/clear", { method: "POST", body: "{}" });
-        }
-        await pollStatus();
-      } catch (err) {
-        showToast(err.message || String(err), "err");
-      }
-    }
-
-    function setFilter(filter, btn) {
-      currentFilter = filter;
-      document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+    // ── Match Table ──
+    function setMatchFilter(filter, btn) {
+      currentMatchFilter = filter;
+      document.querySelectorAll("[data-match-filter]").forEach((c) => c.classList.remove("active"));
       btn.classList.add("active");
       renderMatchTable(lastMatchResults);
     }
 
     function renderMatchTable(items) {
       const body = document.getElementById("matchBody");
-      const filtered = (items || []).filter((it) => {
-        if (currentFilter === "ok") return it.matched;
-        if (currentFilter === "miss") return !it.matched;
+      const summary = document.getElementById("matchSummary");
+      const countBadge = document.getElementById("tabMatchCount");
+
+      if (!items || !items.length) {
+        countBadge.style.display = "none";
+        return;
+      }
+
+      const okCnt = items.filter((it) => it.matched).length;
+      const missCnt = items.length - okCnt;
+      const cacheCnt = items.filter((it) => it.from_cache).length;
+      countBadge.style.display = "inline-flex";
+      countBadge.textContent = `${okCnt}/${items.length}`;
+      summary.textContent = `共 ${items.length} 首 · 已匹配 ${okCnt} 首（缓存命中 ${cacheCnt}）· 未匹配 ${missCnt} 首`;
+
+      const kw = (document.getElementById("matchSearch").value || "").trim().toLowerCase();
+      const sig = `${items.length}|${okCnt}|${cacheCnt}|${currentMatchFilter}|${kw}|${items[0]?.source_name || ""}|${items[items.length - 1]?.score || 0}`;
+      if (sig === lastMatchSig) return;
+      lastMatchSig = sig;
+
+      const filtered = items.filter((it) => {
+        if (currentMatchFilter === "ok" && !it.matched) return false;
+        if (currentMatchFilter === "miss" && it.matched) return false;
+        if (kw && !`${it.source_name} ${it.source_artist} ${it.apple_name} ${it.apple_artist}`.toLowerCase().includes(kw)) return false;
         return true;
       });
+
       if (!filtered.length) {
         body.innerHTML = `<tr><td colspan="5" class="empty">暂无符合筛选条件的记录</td></tr>`;
         return;
       }
+
       body.innerHTML = filtered.map((it) => {
-        const appleCell = it.matched
-          ? `${escapeHtml(it.apple_name)} <span class="hint">- ${escapeHtml(it.apple_artist)}</span>`
-          : `<span class="hint">${escapeHtml(it.note || "无匹配")}</span>`;
-        const badgeCls = it.matched ? (it.score >= 85 ? "ok" : "warn") : "err";
+        const score = Math.max(0, Math.min(100, Number(it.score || 0)));
+        const barColor = !it.matched ? "#f43f5e" : score >= 85 ? "#10b981" : "#f59e0b";
+        const badgeCls = it.matched ? (it.from_cache ? "indigo" : score >= 85 ? "ok" : "warn") : "err";
         const statusText = it.matched ? (it.from_cache ? "缓存命中" : "已匹配") : "未匹配";
+
+        const appleCell = it.matched
+          ? (it.apple_url
+            ? `<a href="#" class="apple-link" data-url="${escapeHtml(it.apple_url)}" onclick="event.preventDefault(); openExternal(this.dataset.url)">${escapeHtml(it.apple_name)}</a>`
+            : `<span class="song-title">${escapeHtml(it.apple_name)}</span>`) +
+            `<div class="song-meta">${escapeHtml(it.apple_artist)}${it.note ? " · " + escapeHtml(it.note) : ""}</div>`
+          : `<span class="hint">${escapeHtml(it.note || "无匹配候选")}</span>`;
+
         return `<tr>
-          <td>${it.index}</td>
-          <td><strong>${escapeHtml(it.source_name)}</strong><br><span class="hint">${escapeHtml(it.source_artist)}</span></td>
+          <td style="font-variant-numeric:tabular-nums;color:var(--muted);">${it.index}</td>
+          <td>
+            <div class="song-title">${escapeHtml(it.source_name)}</div>
+            <div class="song-meta">${escapeHtml(it.source_artist)}${it.source_album ? " · " + escapeHtml(it.source_album) : ""}</div>
+          </td>
           <td>${appleCell}</td>
-          <td>${Number(it.score).toFixed(1)}</td>
+          <td>
+            <div class="score-cell">
+              <div class="score-track"><div class="score-fill" style="width:${score}%;background:${barColor};"></div></div>
+              <span>${score.toFixed(1)}</span>
+            </div>
+          </td>
           <td><span class="badge ${badgeCls}">${statusText}</span></td>
         </tr>`;
       }).join("");
     }
 
+    // ── Logs ──
+    function setLogFilter(level, btn) {
+      currentLogFilter = level;
+      document.querySelectorAll("[data-log-filter]").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      renderLogs(lastLogs);
+    }
+
+    function renderLogs(logs) {
+      lastLogs = Array.isArray(logs) ? logs : [];
+      const box = document.getElementById("logBox");
+      const meta = document.getElementById("logMeta");
+      const countBadge = document.getElementById("tabLogCount");
+      const errCnt = lastLogs.filter((l) => l.level === "ERROR").length;
+
+      if (lastLogs.length) {
+        countBadge.style.display = "inline-flex";
+        countBadge.textContent = errCnt > 0 ? `${errCnt} ERR` : String(lastLogs.length);
+        countBadge.classList.toggle("has-err", errCnt > 0);
+      } else {
+        countBadge.style.display = "none";
+      }
+
+      const kw = (document.getElementById("logSearch").value || "").trim().toLowerCase();
+      const sig = `${lastLogs.length}|${currentLogFilter}|${kw}|${lastLogs[lastLogs.length - 1]?.text || ""}`;
+      if (sig === lastLogsSig) return;
+      lastLogsSig = sig;
+
+      const filtered = lastLogs.filter((l) => {
+        if (currentLogFilter !== "ALL" && l.level !== currentLogFilter) return false;
+        if (kw && !String(l.text || "").toLowerCase().includes(kw)) return false;
+        return true;
+      });
+      meta.textContent = `${filtered.length} / ${lastLogs.length} 行`;
+
+      if (!filtered.length) {
+        box.textContent = lastLogs.length ? "没有匹配的日志记录" : "等待操作...";
+        return;
+      }
+
+      const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
+      box.innerHTML = filtered
+        .map((l) => `<div class="log-line log-${escapeHtml(l.level)}">${escapeHtml(l.text)}</div>`)
+        .join("");
+      if (atBottom) box.scrollTop = box.scrollHeight;
+    }
+
+    async function copyLogs() {
+      const text = lastLogs.map((l) => l.text).join("\n");
+      if (!text) {
+        showToast("暂无可复制的日志");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(`已复制 ${lastLogs.length} 行日志`, "ok");
+      } catch {
+        showToast("复制失败，请手动选中复制", "warn");
+      }
+    }
+
+    async function clearLogs() {
+      try {
+        if (HAS_TAURI_IPC) await tauriInvoke("clear_logs");
+        else await apiFetch("/api/logs/clear", { method: "POST", body: "{}" });
+        await pollStatus();
+        showToast("已清空日志");
+      } catch (err) {
+        showToast(err.message || String(err), "err");
+      }
+    }
+
+    // ── Live Status & Adaptive Fast Polling ──
+    function updateActivityTimer(running) {
+      const bar = document.getElementById("activityBar");
+      const timer = document.getElementById("activityTimer");
+      if (running) {
+        if (!taskStartedAt) taskStartedAt = Date.now();
+        bar.classList.add("show");
+        if (!taskTimerHandle) {
+          taskTimerHandle = setInterval(() => {
+            const elapsed = ((Date.now() - taskStartedAt) / 1000).toFixed(1);
+            timer.textContent = `${elapsed}s`;
+          }, 120);
+        }
+      } else {
+        taskStartedAt = 0;
+        bar.classList.remove("show");
+        timer.textContent = "0.0s";
+        if (taskTimerHandle) {
+          clearInterval(taskTimerHandle);
+          taskTimerHandle = null;
+        }
+      }
+    }
+
     function applyStatus(st) {
+      const pill = document.getElementById("runPill");
       const dot = document.getElementById("runDot");
       const runText = document.getElementById("runText");
       const actionMap = {
-        check: "检测凭证中...",
-        dry_run: "试运行匹配中...",
-        sync: "同步中...",
-        auto_sync: "定时同步中...",
-        list_playlists: "读取歌单列表中...",
-        import_dry_run: "预览歌单匹配中...",
-        import_playlist: "导入歌单中...",
+        check: "正在检测凭证...",
+        verify_credentials: "正在检测并校验凭证...",
+        dry_run: "正在试运行匹配...",
+        sync: "正在同步歌单...",
+        auto_sync: "正在定时同步...",
+        list_playlists: "正在读取账号歌单...",
+        import_dry_run: "正在预览歌单匹配...",
+        import_playlist: "正在导入歌单到 Apple Music...",
       };
+      const label = actionMap[st.current_action] || "任务执行中...";
+
       if (st.running) {
+        pill.className = "run-pill busy";
         dot.className = "dot busy";
-        runText.textContent = actionMap[st.current_action] || "运行中...";
+        runText.textContent = label;
       } else if (st.last_error) {
-        dot.className = "dot";
+        pill.className = "run-pill err";
+        dot.className = "dot err";
         runText.textContent = "上次任务失败";
       } else {
+        pill.className = "run-pill";
         dot.className = "dot ok";
         runText.textContent = "空闲";
       }
+      updateActivityTimer(st.running);
 
-      ["btnCheck", "btnDryRun", "btnSync", "btnLoadPlaylists", "btnImportDry", "btnImportRun"].forEach((id) => {
+      if (lastWasRunning && !st.running) {
+        if (st.last_error) {
+          showToast(st.last_error, "err");
+        } else if (st.last_sync_report && Array.isArray(st.last_sync_report.results) && st.last_sync_report.results.length &&
+                   ["dry_run", "sync", "import_dry_run", "import_playlist"].includes(st.current_action)) {
+          showToast(`已完成：匹配 ${st.last_sync_report.matched_count}/${st.last_sync_report.source_count} 首`, "ok");
+        } else if (st.current_action === "list_playlists" && Array.isArray(st.playlists)) {
+          showToast(`已读取 ${st.playlists.length} 个歌单`, "ok");
+        } else if (st.current_action === "check" && st.last_check) {
+          showToast(st.last_check.ok ? "凭证检测通过" : "部分凭证异常，请查看状态卡片", st.last_check.ok ? "ok" : "warn");
+        }
+      }
+      lastWasRunning = st.running;
+
+      ["btnVerifySave", "btnDryRun", "btnSync", "btnLoadPlaylists", "btnImportDry", "btnImportRun"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.disabled = st.running;
       });
@@ -1075,22 +2917,35 @@
       if (st.last_check) {
         const n = st.last_check.netease;
         const a = st.last_check.apple;
-        document.getElementById("statNcm").innerHTML = n.ok
-          ? `<span class="badge ok">正常</span> ${escapeHtml(n.nickname)}`
-          : `<span class="badge err">异常</span>`;
-        document.getElementById("statNcmSub").textContent = n.ok ? `UID: ${n.user_id}` : n.message;
+        if (currentConfig && !currentConfig.has_ncm_cookie) {
+          document.getElementById("statNcm").innerHTML = `<span class="badge warn">未配置</span>`;
+          document.getElementById("statNcmSub").textContent = "首次使用请先配置账号凭证";
+        } else {
+          document.getElementById("statNcm").innerHTML = n.ok
+            ? `<span class="badge ok">正常</span> <span>${escapeHtml(n.nickname)}</span>`
+            : `<span class="badge err">异常</span>`;
+          document.getElementById("statNcmSub").textContent = n.ok ? `UID: ${n.user_id}` : n.message;
+        }
 
-        document.getElementById("statApple").innerHTML = a.ok
-          ? `<span class="badge ok">正常</span> ${a.playlist_count} 个歌单`
-          : `<span class="badge err">异常</span>`;
-        document.getElementById("statAppleSub").textContent = a.ok ? a.message : a.message;
+        if (currentConfig && !currentConfig.has_apple_token) {
+          document.getElementById("statApple").innerHTML = `<span class="badge warn">未配置</span>`;
+          document.getElementById("statAppleSub").textContent = "首次使用请先配置账号凭证";
+        } else {
+          document.getElementById("statApple").innerHTML = a.ok
+            ? `<span class="badge ok">正常</span> <span>${a.playlist_count} 个歌单</span>`
+            : `<span class="badge err">异常</span>`;
+          document.getElementById("statAppleSub").textContent = a.message || "—";
+        }
       }
 
       if (st.state && st.state.updated_at) {
-        document.getElementById("statLastSync").textContent =
-          `${st.state.matched_count || 0} / ${st.state.source_count || 0} 首`;
+        const matched = Number(st.state.matched_count || 0);
+        const total = Number(st.state.source_count || 0);
+        document.getElementById("statLastSync").textContent = `${matched} / ${total} 首`;
         document.getElementById("statLastSyncSub").textContent =
           `${st.state.updated_at.replace("T", " ")} · ${st.state.playlist_name || ""}`;
+        const pct = total > 0 ? Math.min(100, Math.round((matched / total) * 100)) : 0;
+        document.getElementById("syncRateBar").style.width = `${pct}%`;
       }
 
       if (st.last_sync_report && Array.isArray(st.last_sync_report.results) && st.last_sync_report.results.length) {
@@ -1098,37 +2953,50 @@
         renderMatchTable(lastMatchResults);
       }
 
-      const logBox = document.getElementById("logBox");
-      if (st.logs && st.logs.length) {
-        const atBottom = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 40;
-        logBox.innerHTML = st.logs
-          .map((l) => `<div class="log-${escapeHtml(l.level)}">${escapeHtml(l.text)}</div>`)
-          .join("");
-        if (atBottom) logBox.scrollTop = logBox.scrollHeight;
-      } else {
-        logBox.textContent = "等待操作...";
+      if (Array.isArray(st.logs)) {
+        renderLogs(st.logs);
       }
+
+      scheduleNextPoll(st.running ? 350 : 2000);
+    }
+
+    function scheduleNextPoll(delayMs) {
+      if (pollTimer) clearTimeout(pollTimer);
+      pollTimer = setTimeout(pollStatus, delayMs);
     }
 
     async function pollStatus() {
       try {
-        const st = isTauri
-          ? await tauriInvoke("get_status")
-          : await apiFetch("/api/status");
+        const st = HAS_TAURI_IPC ? await tauriInvoke("get_status") : await apiFetch("/api/status");
         applyStatus(st);
       } catch (err) {
         if (!String(err.message || err).includes("访问口令")) {
           console.warn(err);
         }
+        scheduleNextPoll(2500);
       }
     }
 
     async function bootstrap() {
       try {
-        await loadConfig();
+        const cfg = await loadConfig();
         await pollStatus();
-        if (pollTimer) clearInterval(pollTimer);
-        pollTimer = setInterval(pollStatus, 1500);
+
+        // 启动时自动检测凭证（与原 Python 版行为一致）
+        if (!initialAutoChecked) {
+          initialAutoChecked = true;
+          if (!cfg.has_ncm_cookie && !cfg.has_apple_token) {
+            const go = await showConfirm({
+              title: "欢迎使用 163music2Apple",
+              body: "第一次使用请先配置账号凭证（网易云 NCM_COOKIE 与 Apple Music media-user-token）。\n\n是否现在打开「凭证配置」？",
+              okText: "立即配置",
+              cancelText: "稍后再说",
+            });
+            if (go) openCredentialsModal();
+          } else {
+            setTimeout(() => startTask("check"), 500);
+          }
+        }
       } catch (err) {
         console.warn(err);
       }

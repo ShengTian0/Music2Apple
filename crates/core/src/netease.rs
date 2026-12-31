@@ -651,7 +651,7 @@ impl NetEaseClient {
             })
             .unwrap_or_default();
 
-        let tracks = if !all_ids.is_empty() {
+        let tracks: Vec<SourceTrack> = if !all_ids.is_empty() {
             let missing_ids: Vec<String> = all_ids
                 .iter()
                 .filter(|tid| !existing_by_id.contains_key(*tid))

@@ -13,7 +13,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "1.0.1"
+version = "2.0.0"
 edition = "2021"
 license = "GPL-3.0-only"
 authors = ["ShengTian0"]
@@ -38,3 +38,8 @@ thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "signal", "net"] }
 unicode-normalization = "0.1"
 url = "2"
+
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 1

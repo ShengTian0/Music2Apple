@@ -45,6 +45,25 @@ pub struct ConfigUpdatePayload {
     pub clear_web_access_token: bool,
 }
 
+/// Request payload for verifying credentials before saving to `.env`.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct VerifyCredentialsPayload {
+    #[serde(default)]
+    pub ncm_cookie: Option<String>,
+    #[serde(default)]
+    pub apple_media_user_token: Option<String>,
+}
+
+/// Result of verifying (and conditionally saving) NetEase + Apple Music credentials.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VerifyAndSaveResult {
+    pub ok: bool,
+    pub saved: bool,
+    pub message: String,
+    pub report: CheckReport,
+    pub config: PublicConfig,
+}
+
 /// Runtime status snapshot served by `/api/status` and Tauri `get_status`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StatusSnapshot {
@@ -215,6 +234,100 @@ impl AppController {
         }
 
         Ok(self.get_public_config())
+    }
+
+    /// Verify candidate credentials against NetEase & Apple Music first;
+    /// only persist to `.env` if both checks pass.
+    pub async fn verify_and_save_credentials(
+        &self,
+        payload: VerifyCredentialsPayload,
+    ) -> Result<VerifyAndSaveResult> {
+        if !self.try_acquire_task("verify_credentials").await {
+            return Err(AppError::Config("已有任务正在运行，请稍后再试。".to_string()));
+        }
+
+        let mut candidate = self.get_config();
+        let mut pending_updates = BTreeMap::new();
+
+        if let Some(val) = payload.ncm_cookie {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                candidate.ncm_cookie = trimmed.to_string();
+                pending_updates.insert("NCM_COOKIE".to_string(), trimmed.to_string());
+            }
+        }
+        if let Some(val) = payload.apple_media_user_token {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                candidate.apple_media_user_token = trimmed.to_string();
+                pending_updates.insert("APPLE_MEDIA_USER_TOKEN".to_string(), trimmed.to_string());
+            }
+        }
+
+        let report = run_check_report(&candidate, &self.logs).await;
+
+        let mut saved = false;
+        let mut save_err: Option<AppError> = None;
+
+        if report.ok {
+            if !pending_updates.is_empty() {
+                match save_env_updates(&pending_updates, None) {
+                    Ok(_) => {
+                        saved = true;
+                        let keys: Vec<String> = pending_updates.keys().cloned().collect();
+                        self.logs.info(format!(
+                            "凭证检测通过，已保存到 .env（更新项：{}）",
+                            keys.join(", ")
+                        ));
+                    }
+                    Err(e) => {
+                        save_err = Some(e);
+                    }
+                }
+            } else {
+                self.logs.info("当前已保存的凭证检测通过。");
+            }
+        } else {
+            self.logs.warn("凭证检测未通过，未修改 .env。");
+        }
+
+        {
+            let mut st = self.state.write().await;
+            if report.ok || pending_updates.is_empty() {
+                st.last_check = Some(report.clone());
+            }
+            st.running = false;
+            st.current_action.clear();
+        }
+
+        if let Some(e) = save_err {
+            return Err(e);
+        }
+
+        let message = if report.ok {
+            if saved {
+                "凭证检测通过，已保存到 .env".to_string()
+            } else {
+                "当前已保存的凭证检测通过".to_string()
+            }
+        } else {
+            let mut reasons = Vec::new();
+            if !report.netease.ok {
+                reasons.push(format!("网易云：{}", report.netease.message));
+            }
+            if !report.apple.ok {
+                reasons.push(format!("Apple Music：{}", report.apple.message));
+            }
+            format!("凭证检测未通过，未保存（{}）", reasons.join("；"))
+        };
+
+        Ok(VerifyAndSaveResult {
+            ok: report.ok,
+            saved,
+            message,
+            report,
+            config: self.get_public_config(),
+        })
     }
 
     pub async fn get_status(&self) -> StatusSnapshot {

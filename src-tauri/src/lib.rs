@@ -1,5 +1,10 @@
-use music2apple_core::config::{clear_cache_files, PublicConfig};
-use music2apple_core::controller::{AppController, ConfigUpdatePayload, StatusSnapshot};
+use std::process::Command;
+
+use music2apple_core::config::{clear_cache_files, get_app_dir, PublicConfig};
+use music2apple_core::controller::{
+    AppController, ConfigUpdatePayload, StatusSnapshot, VerifyAndSaveResult,
+    VerifyCredentialsPayload,
+};
 use music2apple_core::logging::{LogBuffer, LogLevel, MAX_LOG_LINES};
 use serde_json::{json, Value};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
@@ -27,6 +32,18 @@ async fn update_config(
         .await
         .map_err(|e| e.to_string())?;
     Ok(json!({ "ok": true, "config": updated }))
+}
+
+#[tauri::command]
+async fn verify_and_save_credentials(
+    state: State<'_, AppState>,
+    payload: VerifyCredentialsPayload,
+) -> Result<VerifyAndSaveResult, String> {
+    state
+        .controller
+        .verify_and_save_credentials(payload)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -128,6 +145,40 @@ fn set_autostart(app: AppHandle, state: State<'_, AppState>, enabled: bool) -> R
     mgr.is_enabled().map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn open_data_dir() -> Result<String, String> {
+    let dir = get_app_dir();
+    let dir_str = dir.to_string_lossy().into_owned();
+    #[cfg(target_os = "windows")]
+    let status = Command::new("explorer").arg(&dir).spawn();
+    #[cfg(target_os = "macos")]
+    let status = Command::new("open").arg(&dir).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let status = Command::new("xdg-open").arg(&dir).spawn();
+    status
+        .map(|_| dir_str)
+        .map_err(|e| format!("无法打开数据目录: {e}"))
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("仅允许打开 http/https 链接。".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    let status = Command::new("cmd")
+        .args(["/C", "start", "", trimmed])
+        .spawn();
+    #[cfg(target_os = "macos")]
+    let status = Command::new("open").arg(trimmed).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let status = Command::new("xdg-open").arg(trimmed).spawn();
+    status
+        .map(|_| ())
+        .map_err(|e| format!("无法打开浏览器链接: {e}"))
+}
+
 fn show_main_window(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.show();
@@ -224,6 +275,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_config,
             update_config,
+            verify_and_save_credentials,
             get_status,
             start_check,
             start_sync,
@@ -233,6 +285,8 @@ pub fn run() {
             clear_logs,
             get_autostart,
             set_autostart,
+            open_data_dir,
+            open_external_url,
         ])
         .build(tauri::generate_context!())
         .expect("error while building 163music2Apple desktop app")
