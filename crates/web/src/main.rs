@@ -19,9 +19,9 @@ const ICON2_PNG: &[u8] = include_bytes!("../../../assets/icon2.png");
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "163music2Apple-web",
+    name = "Music2Apple-web",
     version,
-    about = "163music2Apple 本地 Web 控制台（支持 Windows / Linux / macOS）"
+    about = "Music2Apple 本地 Web 控制台（支持网易云音乐 & QQ音乐，兼容 Windows / Linux / macOS）"
 )]
 struct Args {
     /// 监听地址（默认 127.0.0.1；服务器可填 0.0.0.0）

@@ -488,8 +488,8 @@ mod tests {
             Some("3602407677")
         );
         assert_eq!(
-            parse_qq_playlist_id_sync("https://y.qq.com/n/ryqq/playlist/8939448853").as_deref(),
-            Some("8939448853")
+            parse_qq_playlist_id_sync("https://y.qq.com/n/ryqq/playlist/1234567890").as_deref(),
+            Some("1234567890")
         );
         assert_eq!(
             parse_qq_playlist_id_sync("分享歌单 https://i.y.qq.com/n2/m/share/details/taoge.html?id=7123456789 快来听").as_deref(),

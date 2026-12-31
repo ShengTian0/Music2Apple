@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "163music2Apple",
-  "version": "2.0.0",
-  "identifier": "com.shengtian0.163music2apple",
+  "productName": "Music2Apple",
+  "version": "2.0.1",
+  "identifier": "com.shengtian0.music2apple",
   "build": {
     "frontendDist": "../web"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "163music2Apple",
+        "title": "Music2Apple",
         "width": 1160,
         "height": 800,
         "minWidth": 900,

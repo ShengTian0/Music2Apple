@@ -5,10 +5,10 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "Embedded Axum Web console for 163music2Apple"
+description = "Embedded Axum Web console for Music2Apple"
 
 [[bin]]
-name = "163music2Apple-web"
+name = "Music2Apple-web"
 path = "src/main.rs"
 
 [dependencies]

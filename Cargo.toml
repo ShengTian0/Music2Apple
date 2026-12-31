@@ -13,11 +13,11 @@ default-members = [
 ]
 
 [workspace.package]
-version = "2.0.0"
+version = "2.0.1"
 edition = "2021"
 license = "GPL-3.0-only"
 authors = ["ShengTian0"]
-repository = "https://github.com/ShengTian0/163music2Apple"
+repository = "https://github.com/ShengTian0/Music2Apple"
 
 [workspace.dependencies]
 aes = "0.8"

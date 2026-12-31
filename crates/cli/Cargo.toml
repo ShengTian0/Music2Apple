@@ -5,10 +5,10 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-description = "CLI tool for syncing NetEase Cloud Music daily recommendations and playlists to Apple Music"
+description = "CLI tool for syncing NetEase Cloud Music & QQ Music daily recommendations and playlists to Apple Music"
 
 [[bin]]
-name = "163music2Apple-cli"
+name = "Music2Apple-cli"
 path = "src/main.rs"
 
 [dependencies]

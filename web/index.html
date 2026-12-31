@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" id="appFavicon" type="image/png" href="icon.png">
-  <title>163music2Apple</title>
+  <title>Music2Apple</title>
   <style>
     :root {
       --bg: #f4f5f8;
@@ -1650,7 +1650,7 @@
           <button type="button" class="menu-item" onclick="closeMenus(); openAboutModal()">
             <span class="menu-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-              <span id="menuAboutLabel">关于 163music2Apple</span>
+              <span id="menuAboutLabel">关于 Music2Apple</span>
             </span>
           </button>
         </div>
@@ -1676,8 +1676,8 @@
           </div>
           <div>
             <h1>
-              <span id="appHeadline">163music2Apple 桌面端</span>
-              <span class="ver-tag">v2.0.0</span>
+              <span id="appHeadline">Music2Apple 桌面端</span>
+              <span class="ver-tag">v2.0.1</span>
             </h1>
             <p class="subtitle" id="appSubtitle">网易云每日推荐 → Apple Music 固定歌单</p>
           </div>
@@ -1878,11 +1878,6 @@
               <input type="checkbox" id="forceSync">
               <span>强制重建歌单</span>
             </label>
-            <span class="spacer"></span>
-            <button type="button" class="btn ghost" onclick="openCredentialsModal()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-              凭证配置（设置）
-            </button>
           </div>
         </div>
       </section>
@@ -2131,8 +2126,8 @@
       <div class="about-hero">
         <img id="aboutLogoImg" src="icon.png" alt="163music2Apple">
         <div>
-          <h2 class="modal-title" style="margin-bottom: 3px;"><span id="aboutAppName">163music2Apple</span> <span class="ver-tag">v2.0.0</span></h2>
-          <p class="subtitle" style="margin:0;" id="aboutAppDesc">网易云每日推荐自动同步 &amp; 歌单导入 Apple Music 工具</p>
+          <h2 class="modal-title" style="margin-bottom: 3px;"><span id="aboutAppName">Music2Apple</span> <span class="ver-tag">v2.0.1</span></h2>
+          <p class="subtitle" style="margin:0;" id="aboutAppDesc">网易云音乐 &amp; QQ音乐每日推荐自动同步与歌单导入 Apple Music 工具</p>
         </div>
       </div>
 
@@ -2142,7 +2137,7 @@
         <span class="k">开源协议</span>
         <span>GNU GPL-3.0</span>
         <span class="k">项目主页</span>
-        <a href="#" onclick="event.preventDefault(); openExternal('https://github.com/ShengTian0/163music2Apple')">https://github.com/ShengTian0/163music2Apple</a>
+        <a href="#" onclick="event.preventDefault(); openExternal('https://github.com/ShengTian0/Music2Apple')">https://github.com/ShengTian0/Music2Apple</a>
         <span class="k">运行方式</span>
         <span id="aboutRuntime">基于 Rust 构建（Tauri v2 原生桌面端，零监听端口）</span>
         <span class="k">支持平台</span>
@@ -2275,31 +2270,29 @@
       document.documentElement.setAttribute("data-source", currentAppMode);
 
       const suffix = HAS_TAURI_IPC ? "桌面端" : "控制台";
-      const appName = qq ? "QQmusic2Apple" : "163music2Apple";
+      const modeTitle = qq ? "QQmusic2Apple" : "163music2Apple";
       const iconSrc = qq ? "icon2.png" : "icon.png";
-      document.title = appName;
+      document.title = `Music2Apple · ${qq ? "QQ音乐" : "网易云音乐"}`;
       const fav = document.getElementById("appFavicon");
       if (fav) fav.href = iconSrc;
       const heroLogo = document.getElementById("appLogoImg");
-      if (heroLogo) { heroLogo.src = iconSrc; heroLogo.alt = `${appName} 图标`; }
+      if (heroLogo) { heroLogo.src = iconSrc; heroLogo.alt = "Music2Apple 图标"; }
       const aboutLogo = document.getElementById("aboutLogoImg");
-      if (aboutLogo) { aboutLogo.src = iconSrc; aboutLogo.alt = appName; }
-      document.getElementById("appHeadline").textContent = `${appName} ${suffix}`;
+      if (aboutLogo) { aboutLogo.src = iconSrc; aboutLogo.alt = "Music2Apple"; }
+      document.getElementById("appHeadline").textContent = `Music2Apple ${suffix}`;
       document.getElementById("appSubtitle").textContent = qq
         ? "QQ音乐每日30首 → Apple Music 固定歌单"
         : "网易云每日推荐 → Apple Music 固定歌单";
 
       const switchBtn = document.getElementById("btnSwitchMode");
       if (switchBtn) {
-        switchBtn.textContent = qq ? "切换至 163music2Apple" : "切换至 QQmusic2Apple";
+        switchBtn.textContent = qq ? "切换至网易云音乐" : "切换至 QQ 音乐";
         switchBtn.className = qq ? "mode-switch-btn to-ncm" : "mode-switch-btn to-qq";
       }
 
-      document.getElementById("menuAboutLabel").textContent = `关于 ${appName}`;
-      document.getElementById("aboutAppName").textContent = appName;
-      document.getElementById("aboutAppDesc").textContent = qq
-        ? "QQ音乐每日30首自动同步 & 歌单导入 Apple Music 工具"
-        : "网易云每日推荐自动同步 & 歌单导入 Apple Music 工具";
+      document.getElementById("menuAboutLabel").textContent = "关于 Music2Apple";
+      document.getElementById("aboutAppName").textContent = "Music2Apple";
+      document.getElementById("aboutAppDesc").textContent = "网易云音乐 & QQ音乐每日推荐自动同步与歌单导入 Apple Music 工具";
 
       document.getElementById("statSourceLabel").textContent = qq ? "QQ音乐" : "网易云音乐";
       document.getElementById("matchSourceCol").textContent = qq ? "QQ音乐歌曲" : "网易云歌曲";
@@ -3277,7 +3270,7 @@
           const hasSource = qq ? cfg.has_qq_cookie : cfg.has_ncm_cookie;
           if (!hasSource && !cfg.has_apple_token) {
             const go = await showConfirm({
-              title: qq ? "欢迎使用 QQmusic2Apple" : "欢迎使用 163music2Apple",
+              title: "欢迎使用 Music2Apple",
               body: qq
                 ? "第一次使用请先配置账号凭证（QQ音乐 QQ_COOKIE 与 Apple Music media-user-token）。\n\n是否现在打开「凭证配置」？"
                 : "第一次使用请先配置账号凭证（网易云 NCM_COOKIE 与 Apple Music media-user-token）。\n\n是否现在打开「凭证配置」？",

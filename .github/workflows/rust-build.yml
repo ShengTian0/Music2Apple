@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags:
+      - "v*"
       - "rust-v*"
 
 permissions:
@@ -38,18 +39,18 @@ jobs:
         run: |
           mkdir -p out
           if [[ "${RUNNER_OS}" == "Windows" ]]; then
-            cp target/release/163music2Apple-cli.exe out/
-            cp target/release/163music2Apple-web.exe out/
+            cp target/release/Music2Apple-cli.exe out/
+            cp target/release/Music2Apple-web.exe out/
           else
-            cp target/release/163music2Apple-cli out/
-            cp target/release/163music2Apple-web out/
+            cp target/release/Music2Apple-cli out/
+            cp target/release/Music2Apple-web out/
           fi
           ls -lh out
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: 163music2Apple-rust-cli-web-${{ matrix.os }}
+          name: Music2Apple-cli-web-${{ matrix.os }}
           path: out/*
 
   desktop-tauri:
@@ -87,8 +88,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
-          releaseName: "163music2Apple ${{ github.ref_name }}"
-          releaseBody: "基于 Rust + Tauri v2 构建的跨平台原生桌面端安装包，支持网易云音乐（163music2Apple）与 QQ 音乐（QQmusic2Apple）双模式切换。"
+          releaseName: "Music2Apple ${{ github.ref_name }}"
+          releaseBody: "基于 Rust + Tauri v2 构建的跨平台原生桌面端安装包，支持网易云音乐与 QQ 音乐每日推荐自动同步及歌单导入 Apple Music。"
           releaseDraft: false
           prerelease: false
           includeDebug: false

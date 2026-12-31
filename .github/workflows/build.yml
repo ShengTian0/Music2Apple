@@ -1,10 +1,7 @@
-name: Build & Release Installers
+name: Legacy Python Build (Manual)
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "v*"
 
 permissions:
   contents: write

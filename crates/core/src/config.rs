@@ -182,21 +182,49 @@ fn read_windows_data_dir() -> Option<PathBuf> {
 
 fn default_user_data_dir() -> PathBuf {
     if let Some(cfg_dir) = dirs::config_dir() {
-        return cfg_dir.join("163music2Apple");
+        let legacy = cfg_dir.join("163music2Apple");
+        if legacy.join(".env").exists() {
+            return legacy;
+        }
+        return cfg_dir.join("Music2Apple");
     }
     if let Some(home) = dirs::home_dir() {
         #[cfg(target_os = "macos")]
-        return home
-            .join("Library")
-            .join("Application Support")
-            .join("163music2Apple");
+        {
+            let legacy = home
+                .join("Library")
+                .join("Application Support")
+                .join("163music2Apple");
+            if legacy.join(".env").exists() {
+                return legacy;
+            }
+            return home
+                .join("Library")
+                .join("Application Support")
+                .join("Music2Apple");
+        }
         #[cfg(windows)]
-        return home
-            .join("AppData")
-            .join("Roaming")
-            .join("163music2Apple");
+        {
+            let legacy = home
+                .join("AppData")
+                .join("Roaming")
+                .join("163music2Apple");
+            if legacy.join(".env").exists() {
+                return legacy;
+            }
+            return home
+                .join("AppData")
+                .join("Roaming")
+                .join("Music2Apple");
+        }
         #[cfg(not(any(target_os = "macos", windows)))]
-        return home.join(".config").join("163music2Apple");
+        {
+            let legacy = home.join(".config").join("163music2Apple");
+            if legacy.join(".env").exists() {
+                return legacy;
+            }
+            return home.join(".config").join("Music2Apple");
+        }
     }
     std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
 }

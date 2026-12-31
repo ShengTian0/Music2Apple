@@ -19,9 +19,9 @@ const TRAY_ID: &str = "main-tray";
 
 fn apply_app_branding(app: &AppHandle, is_qq: bool) {
     let title = if is_qq {
-        "QQmusic2Apple"
+        "Music2Apple · QQ音乐"
     } else {
-        "163music2Apple"
+        "Music2Apple · 网易云音乐"
     };
     let icon_bytes = if is_qq { ICON_QQ_BYTES } else { ICON_NCM_BYTES };
     let icon = Image::from_bytes(icon_bytes).ok();
@@ -252,7 +252,7 @@ pub fn run() {
             let tray_ctrl = controller_for_setup.clone();
             let mut tray_builder = TrayIconBuilder::with_id(TRAY_ID)
                 .menu(&menu)
-                .tooltip("163music2Apple")
+                .tooltip("Music2Apple")
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id().as_ref() {
                     "show" => show_main_window(app),

@@ -9,9 +9,9 @@ use music2apple_core::sync::{run_check_report, run_import_playlist_report, run_s
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "163music2Apple-cli",
+    name = "Music2Apple-cli",
     version,
-    about = "将网易云音乐每日推荐或指定歌单同步/导入到 Apple Music"
+    about = "将网易云音乐或 QQ 音乐每日推荐/指定歌单同步或导入到 Apple Music"
 )]
 struct Cli {
     /// 仅检查网易云 Cookie 和 Apple Music media-user-token 是否有效
