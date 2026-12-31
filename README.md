@@ -84,20 +84,28 @@ cargo build --release --workspace
 ./target/release/Music2Apple-web --host 127.0.0.1 --port 8787
 ```
 
-## 4. macOS 安装提示「无法验证开发者 / 无法验证是否包含恶意软件」
+## 4. macOS 安装提示「已损坏，无法打开」或「无法验证开发者」
 
-因为本项目是免费开源工具，未使用付费的 Apple Developer ID 证书进行签名与公证（Notarization），macOS 的 Gatekeeper 安全机制会对从网络下载的 `.dmg` / `.app` 默认拦截。按下面**任一方式**放行一次即可（之后不会再提示）：
+因为本项目是免费开源工具，未使用付费的 Apple Developer ID 证书进行签名与公证（Notarization），macOS 的 Gatekeeper 安全机制会对从网络下载的 `.dmg` / `.app` 打上隔离属性 `com.apple.quarantine`：
+- **Apple Silicon（M1/M2/M3/M4）芯片 Mac** 上通常会直接提示 **「Music2Apple 已损坏，无法打开，你应该将它移到废纸篓」**（文件并未损坏）；
+- **Intel Mac** 上通常会提示 **「无法验证开发者 / 无法验证是否包含恶意软件」**。
 
-### 方式一：终端一键解除隔离属性（最快捷，推荐）
+按下面**任一方式**放行一次即可（之后不会再提示）：
+
+### 方式一：终端一键解除隔离属性（最快捷，推荐，适用「已损坏」提示）
 先把 `Music2Apple.app` 拖进「应用程序」目录，然后打开「终端」执行：
 
 ```bash
-xattr -rd com.apple.quarantine /Applications/Music2Apple.app
+sudo xattr -cr /Applications/Music2Apple.app
 ```
 
-> 若提示权限不足，前面加上 `sudo` 再执行一次。
+执行后直接双击打开即可。如极少数情况下仍提示无法打开，补执行一条本地临时签名：
 
-### 方式二：图形界面放行（无需敲命令）
+```bash
+codesign --force --deep --sign - /Applications/Music2Apple.app
+```
+
+### 方式二：图形界面放行（适用于「无法验证开发者」提示）
 1. 首次打开弹出警告时，点击 **「完成」**（**不要**点「移到废纸篓」）。
 2. 打开 **「系统设置」→「隐私与安全性」**。
 3. 向下滚动到「安全性」区域，找到关于 `Music2Apple` 的提示，点击 **「仍要打开」** 并输入开机密码确认。
