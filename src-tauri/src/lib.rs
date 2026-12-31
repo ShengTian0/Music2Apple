@@ -7,10 +7,38 @@ use music2apple_core::controller::{
 };
 use music2apple_core::logging::{LogBuffer, LogLevel, MAX_LOG_LINES};
 use serde_json::{json, Value};
+use tauri::image::Image;
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, State, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+
+const ICON_NCM_BYTES: &[u8] = include_bytes!("../icons/icon.png");
+const ICON_QQ_BYTES: &[u8] = include_bytes!("../../assets/icon2.png");
+const TRAY_ID: &str = "main-tray";
+
+fn apply_app_branding(app: &AppHandle, is_qq: bool) {
+    let title = if is_qq {
+        "QQmusic2Apple"
+    } else {
+        "163music2Apple"
+    };
+    let icon_bytes = if is_qq { ICON_QQ_BYTES } else { ICON_NCM_BYTES };
+    let icon = Image::from_bytes(icon_bytes).ok();
+
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.set_title(title);
+        if let Some(ref img) = icon {
+            let _ = win.set_icon(img.clone());
+        }
+    }
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(title));
+        if let Some(img) = icon {
+            let _ = tray.set_icon(Some(img));
+        }
+    }
+}
 
 struct AppState {
     controller: AppController,
@@ -23,14 +51,19 @@ fn get_config(state: State<'_, AppState>) -> PublicConfig {
 
 #[tauri::command]
 async fn update_config(
+    app: AppHandle,
     state: State<'_, AppState>,
     payload: ConfigUpdatePayload,
 ) -> Result<Value, String> {
+    let mode_updated = payload.app_mode.is_some();
     let updated = state
         .controller
         .update_config(payload)
         .await
         .map_err(|e| e.to_string())?;
+    if mode_updated {
+        apply_app_branding(&app, updated.app_mode == "qq");
+    }
     Ok(json!({ "ok": true, "config": updated }))
 }
 
@@ -217,7 +250,7 @@ pub fn run() {
                 .build()?;
 
             let tray_ctrl = controller_for_setup.clone();
-            let mut tray_builder = TrayIconBuilder::new()
+            let mut tray_builder = TrayIconBuilder::with_id(TRAY_ID)
                 .menu(&menu)
                 .tooltip("163music2Apple")
                 .show_menu_on_left_click(false)
@@ -250,6 +283,9 @@ pub fn run() {
                 tray_builder = tray_builder.icon(icon.clone());
             }
             let _tray = tray_builder.build(app)?;
+
+            // Apply initial window/tray icon & title according to persisted APP_MODE.
+            apply_app_branding(app.handle(), controller_for_setup.get_config().is_qq_mode());
 
             // Handle close-to-tray when daily auto-sync is enabled.
             if let Some(win) = app.get_webview_window("main") {

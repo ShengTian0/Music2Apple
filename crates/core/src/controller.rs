@@ -11,6 +11,7 @@ use crate::error::{AppError, Result};
 use crate::logging::{LogBuffer, LogEntry};
 use crate::models::{CheckReport, PlaylistSummary, SyncReport, SyncState};
 use crate::netease::NetEaseClient;
+use crate::qqmusic::QQMusicClient;
 use crate::scheduler::{compute_next_run, evaluate_auto_sync, parse_hhmm};
 use crate::sync::{load_state, run_check_report, run_import_playlist_report, run_sync_report};
 
@@ -18,9 +19,15 @@ use crate::sync::{load_state, run_check_report, run_import_playlist_report, run_
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct ConfigUpdatePayload {
     #[serde(default)]
+    pub app_mode: Option<String>,
+    #[serde(default)]
     pub ncm_cookie: Option<String>,
     #[serde(default)]
     pub clear_ncm_cookie: bool,
+    #[serde(default)]
+    pub qq_cookie: Option<String>,
+    #[serde(default)]
+    pub clear_qq_cookie: bool,
     #[serde(default)]
     pub apple_media_user_token: Option<String>,
     #[serde(default)]
@@ -31,6 +38,10 @@ pub struct ConfigUpdatePayload {
     pub apple_playlist_name: Option<String>,
     #[serde(default)]
     pub apple_playlist_description: Option<String>,
+    #[serde(default)]
+    pub qq_apple_playlist_name: Option<String>,
+    #[serde(default)]
+    pub qq_apple_playlist_description: Option<String>,
     #[serde(default)]
     pub min_match_score: Option<f64>,
     #[serde(default)]
@@ -51,6 +62,8 @@ pub struct VerifyCredentialsPayload {
     #[serde(default)]
     pub ncm_cookie: Option<String>,
     #[serde(default)]
+    pub qq_cookie: Option<String>,
+    #[serde(default)]
     pub apple_media_user_token: Option<String>,
 }
 
@@ -67,6 +80,7 @@ pub struct VerifyAndSaveResult {
 /// Runtime status snapshot served by `/api/status` and Tauri `get_status`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StatusSnapshot {
+    pub app_mode: String,
     pub running: bool,
     pub current_action: String,
     pub last_error: String,
@@ -114,7 +128,7 @@ impl AppController {
     }
 
     pub fn compute_next_run_text(&self, cfg: &Config) -> String {
-        let sync_state = load_state(&cfg.state_file);
+        let sync_state = load_state(cfg.active_state_file());
         compute_next_run(
             cfg.auto_sync_enabled,
             &cfg.auto_sync_time,
@@ -132,7 +146,26 @@ impl AppController {
     }
 
     pub async fn update_config(&self, payload: ConfigUpdatePayload) -> Result<PublicConfig> {
+        let prev_mode = self.get_config().app_mode;
         let mut updates = BTreeMap::new();
+        let mut mode_changed = false;
+
+        if let Some(mode) = payload.app_mode {
+            let norm = mode.trim().to_ascii_lowercase();
+            let normalized = match norm.as_str() {
+                "qq" | "qqmusic" => "qq",
+                "netease" | "163" | "163music" => "netease",
+                other => {
+                    return Err(AppError::Config(format!(
+                        "不支持的模式: {other}（仅支持 netease 或 qq）"
+                    )))
+                }
+            };
+            if normalized != prev_mode {
+                mode_changed = true;
+            }
+            updates.insert("APP_MODE".to_string(), normalized.to_string());
+        }
 
         if let Some(val) = payload.ncm_cookie {
             let trimmed = val.trim();
@@ -142,6 +175,16 @@ impl AppController {
         }
         if payload.clear_ncm_cookie {
             updates.insert("NCM_COOKIE".to_string(), String::new());
+        }
+
+        if let Some(val) = payload.qq_cookie {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() {
+                updates.insert("QQ_COOKIE".to_string(), trimmed.to_string());
+            }
+        }
+        if payload.clear_qq_cookie {
+            updates.insert("QQ_COOKIE".to_string(), String::new());
         }
 
         if let Some(val) = payload.apple_media_user_token {
@@ -172,6 +215,21 @@ impl AppController {
         if let Some(desc) = payload.apple_playlist_description {
             updates.insert(
                 "APPLE_PLAYLIST_DESCRIPTION".to_string(),
+                desc.trim().to_string(),
+            );
+        }
+
+        if let Some(name) = payload.qq_apple_playlist_name {
+            let trimmed = name.trim();
+            if trimmed.is_empty() {
+                return Err(AppError::Config("QQ音乐固定歌单名称不能为空。".to_string()));
+            }
+            updates.insert("QQ_APPLE_PLAYLIST_NAME".to_string(), trimmed.to_string());
+        }
+
+        if let Some(desc) = payload.qq_apple_playlist_description {
+            updates.insert(
+                "QQ_APPLE_PLAYLIST_DESCRIPTION".to_string(),
                 desc.trim().to_string(),
             );
         }
@@ -228,9 +286,23 @@ impl AppController {
                 st.attempts_today = 0;
                 st.last_attempt_at = None;
             }
-            let keys: Vec<String> = updates.keys().cloned().collect();
-            self.logs
-                .info(format!("配置已保存到 .env（更新项：{}）", keys.join(", ")));
+            if mode_changed {
+                let mut st = self.state.write().await;
+                st.last_check = None;
+                st.playlists.clear();
+                st.last_sync_report = None;
+                st.last_error.clear();
+                let label = if updates.get("APP_MODE").map(String::as_str) == Some("qq") {
+                    "QQmusic2Apple（QQ音乐模式）"
+                } else {
+                    "163music2Apple（网易云模式）"
+                };
+                self.logs.info(format!("已切换并保存默认模式为：{label}"));
+            } else {
+                let keys: Vec<String> = updates.keys().cloned().collect();
+                self.logs
+                    .info(format!("配置已保存到 .env（更新项：{}）", keys.join(", ")));
+            }
         }
 
         Ok(self.get_public_config())
@@ -247,9 +319,19 @@ impl AppController {
         }
 
         let mut candidate = self.get_config();
+        let is_qq = candidate.is_qq_mode();
+        let source_label = if is_qq { "QQ音乐" } else { "网易云" };
         let mut pending_updates = BTreeMap::new();
 
-        if let Some(val) = payload.ncm_cookie {
+        if is_qq {
+            if let Some(val) = payload.qq_cookie {
+                let trimmed = val.trim();
+                if !trimmed.is_empty() {
+                    candidate.qq_cookie = trimmed.to_string();
+                    pending_updates.insert("QQ_COOKIE".to_string(), trimmed.to_string());
+                }
+            }
+        } else if let Some(val) = payload.ncm_cookie {
             let trimmed = val.trim();
             if !trimmed.is_empty() {
                 candidate.ncm_cookie = trimmed.to_string();
@@ -313,7 +395,7 @@ impl AppController {
         } else {
             let mut reasons = Vec::new();
             if !report.netease.ok {
-                reasons.push(format!("网易云：{}", report.netease.message));
+                reasons.push(format!("{source_label}：{}", report.netease.message));
             }
             if !report.apple.ok {
                 reasons.push(format!("Apple Music：{}", report.apple.message));
@@ -332,10 +414,15 @@ impl AppController {
 
     pub async fn get_status(&self) -> StatusSnapshot {
         let cfg = self.get_config();
-        let sync_state = load_state(&cfg.state_file);
+        let sync_state = load_state(cfg.active_state_file());
         let next_auto_run = self.compute_next_run_text(&cfg);
         let st = self.state.read().await;
         StatusSnapshot {
+            app_mode: if cfg.is_qq_mode() {
+                "qq".to_string()
+            } else {
+                "netease".to_string()
+            },
             running: st.running,
             current_action: st.current_action.clone(),
             last_error: st.last_error.clone(),
@@ -408,13 +495,20 @@ impl AppController {
         let me = self.clone();
         tokio::spawn(async move {
             let cfg = me.get_config();
-            let ncm = NetEaseClient::new(me.logs.clone());
-            let result = ncm.fetch_user_playlists(&cfg.ncm_cookie, 200).await;
+            let is_qq = cfg.is_qq_mode();
+            let source_label = if is_qq { "QQ音乐" } else { "网易云" };
+            let result = if is_qq {
+                let qq = QQMusicClient::new(me.logs.clone());
+                qq.fetch_user_playlists(&cfg.qq_cookie).await
+            } else {
+                let ncm = NetEaseClient::new(me.logs.clone());
+                ncm.fetch_user_playlists(&cfg.ncm_cookie, 200).await
+            };
             let mut st = me.state.write().await;
             match result {
                 Ok(items) => {
                     me.logs
-                        .info(format!("已读取网易云账号歌单共 {} 个。", items.len()));
+                        .info(format!("已读取{source_label}账号歌单共 {} 个。", items.len()));
                     st.playlists = items;
                 }
                 Err(exc) => {
@@ -484,7 +578,7 @@ impl AppController {
             wait_secs = 25;
 
             let cfg = self.get_config();
-            let sync_state = load_state(&cfg.state_file);
+            let sync_state = load_state(cfg.active_state_file());
             let now = Local::now().naive_local();
             let today = now.format("%Y-%m-%d").to_string();
 

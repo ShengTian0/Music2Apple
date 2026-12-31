@@ -15,6 +15,7 @@ use crate::models::{
     SyncState,
 };
 use crate::netease::NetEaseClient;
+use crate::qqmusic::QQMusicClient;
 
 /// Load persisted sync state from `state.json`.
 pub fn load_state(state_file: &Path) -> SyncState {
@@ -63,45 +64,72 @@ pub fn serialize_match_results(results: &[MatchResult]) -> Vec<SerializedMatchRo
         .collect()
 }
 
-/// Validate both NetEase Cloud Music and Apple Music credentials.
+/// Validate active source (NetEase or QQ Music) and Apple Music credentials.
 pub async fn run_check_report(cfg: &Config, log: &LogBuffer) -> CheckReport {
-    log.info("开始检查网易云与 Apple Music 凭证...");
+    let is_qq = cfg.is_qq_mode();
+    let source_label = if is_qq { "QQ音乐" } else { "网易云" };
+    log.info(format!("开始检查{source_label}与 Apple Music 凭证..."));
 
-    let ncm = NetEaseClient::new(log.clone());
-    let netease = match ncm.check_login_status(&cfg.ncm_cookie).await {
-        Ok(profile) => {
-            let nickname = profile
-                .get("nickname")
-                .and_then(|v| v.as_str())
-                .unwrap_or("未知")
-                .to_string();
-            let user_id = profile
-                .get("userId")
-                .map(|v| match v {
-                    serde_json::Value::String(s) => s.clone(),
-                    serde_json::Value::Number(n) => n.to_string(),
-                    _ => "未知".to_string(),
-                })
-                .unwrap_or_else(|| "未知".to_string());
-            log.info(format!("网易云登录正常: {nickname} (uid={user_id})"));
-            NetEaseCheckInfo {
-                ok: true,
-                message: format!("登录正常：{nickname} (uid={user_id})"),
-                nickname,
-                user_id,
+    let netease = if is_qq {
+        let qq = QQMusicClient::new(log.clone());
+        match qq.check_login_status(&cfg.qq_cookie).await {
+            Ok((nickname, uin, _)) => {
+                log.info(format!("QQ音乐登录正常: {nickname} (uin={uin})"));
+                NetEaseCheckInfo {
+                    ok: true,
+                    message: format!("登录正常：{nickname} (uin={uin})"),
+                    nickname,
+                    user_id: uin,
+                }
+            }
+            Err(err) => {
+                log.error(format!("QQ音乐检查失败: {err}"));
+                NetEaseCheckInfo {
+                    ok: false,
+                    message: err.to_string(),
+                    nickname: String::new(),
+                    user_id: String::new(),
+                }
             }
         }
-        Err(err) => {
-            log.error(format!("网易云检查失败: {err}"));
-            NetEaseCheckInfo {
-                ok: false,
-                message: err.to_string(),
-                nickname: String::new(),
-                user_id: String::new(),
+    } else {
+        let ncm = NetEaseClient::new(log.clone());
+        match ncm.check_login_status(&cfg.ncm_cookie).await {
+            Ok(profile) => {
+                let nickname = profile
+                    .get("nickname")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("未知")
+                    .to_string();
+                let user_id = profile
+                    .get("userId")
+                    .map(|v| match v {
+                        serde_json::Value::String(s) => s.clone(),
+                        serde_json::Value::Number(n) => n.to_string(),
+                        _ => "未知".to_string(),
+                    })
+                    .unwrap_or_else(|| "未知".to_string());
+                log.info(format!("网易云登录正常: {nickname} (uid={user_id})"));
+                NetEaseCheckInfo {
+                    ok: true,
+                    message: format!("登录正常：{nickname} (uid={user_id})"),
+                    nickname,
+                    user_id,
+                }
+            }
+            Err(err) => {
+                log.error(format!("网易云检查失败: {err}"));
+                NetEaseCheckInfo {
+                    ok: false,
+                    message: err.to_string(),
+                    nickname: String::new(),
+                    user_id: String::new(),
+                }
             }
         }
     };
 
+    let target_playlist = cfg.active_playlist_name();
     let apple_client = AppleMusicClient::new(
         &cfg.apple_media_user_token,
         &cfg.apple_storefront,
@@ -119,7 +147,7 @@ pub async fn run_check_report(cfg: &Config, log: &LogBuffer) -> CheckReport {
                 cfg.apple_storefront
             ));
             let matching_ids: Vec<String> = apple_client
-                .find_playlists_by_name(&cfg.apple_playlist_name)
+                .find_playlists_by_name(target_playlist)
                 .await
                 .unwrap_or_default()
                 .into_iter()
@@ -128,7 +156,7 @@ pub async fn run_check_report(cfg: &Config, log: &LogBuffer) -> CheckReport {
             if !matching_ids.is_empty() {
                 log.info(format!(
                     "检测到已存在同名歌单「{}」: {}",
-                    cfg.apple_playlist_name,
+                    target_playlist,
                     matching_ids.join(", ")
                 ));
             }
@@ -157,7 +185,7 @@ pub async fn run_check_report(cfg: &Config, log: &LogBuffer) -> CheckReport {
     }
 }
 
-/// Sync NetEase daily recommended songs into the configured Apple Music playlist.
+/// Sync daily recommended songs (NetEase daily recommend or QQ Music daily 30) into Apple Music.
 ///
 /// Strategy: **create new playlist first, delete old playlists only after creation succeeds**.
 pub async fn run_sync_report(
@@ -167,25 +195,40 @@ pub async fn run_sync_report(
     log: &LogBuffer,
 ) -> Result<SyncReport> {
     let today_str = Local::now().format("%Y-%m-%d").to_string();
+    let is_qq = cfg.is_qq_mode();
+    let playlist_name = cfg.active_playlist_name().to_string();
+    let playlist_desc_tpl = cfg.active_playlist_description().to_string();
+    let state_file = cfg.active_state_file().to_path_buf();
+    let daily_label = if is_qq {
+        "QQ音乐每日30首"
+    } else {
+        "网易云每日推荐"
+    };
+
     log.info(format!(
-        "开始同步网易云每日推荐 -> Apple Music「{}」(storefront={}, dry_run={dry_run})",
-        cfg.apple_playlist_name, cfg.apple_storefront
+        "开始同步{daily_label} -> Apple Music「{playlist_name}」(storefront={}, dry_run={dry_run})",
+        cfg.apple_storefront
     ));
 
-    let ncm = NetEaseClient::new(log.clone());
-    let source_tracks = ncm.fetch_daily_recommend_songs(&cfg.ncm_cookie).await?;
+    let source_tracks = if is_qq {
+        let qq = QQMusicClient::new(log.clone());
+        qq.fetch_daily_recommend_songs(&cfg.qq_cookie).await?
+    } else {
+        let ncm = NetEaseClient::new(log.clone());
+        ncm.fetch_daily_recommend_songs(&cfg.ncm_cookie).await?
+    };
     log.info(format!(
-        "已抓取网易云每日推荐共 {} 首。",
+        "已抓取{daily_label}共 {} 首。",
         source_tracks.len()
     ));
 
-    let state = load_state(&cfg.state_file);
+    let state = load_state(&state_file);
     let track_ids: Vec<String> = source_tracks.iter().map(|t| t.track_id.clone()).collect();
     let fingerprint = compute_fingerprint(&track_ids);
 
     if !dry_run
         && !force
-        && state.playlist_name == cfg.apple_playlist_name
+        && state.playlist_name == playlist_name
         && state.source_fingerprint == fingerprint
         && state.date == today_str
     {
@@ -194,7 +237,7 @@ pub async fn run_sync_report(
             skipped: true,
             dry_run,
             date: today_str,
-            playlist_name: cfg.apple_playlist_name.clone(),
+            playlist_name,
             playlist_id: state.playlist_id,
             source_playlist_id: None,
             source_playlist_name: None,
@@ -252,7 +295,7 @@ pub async fn run_sync_report(
             skipped: false,
             dry_run: true,
             date: today_str,
-            playlist_name: cfg.apple_playlist_name.clone(),
+            playlist_name,
             playlist_id: state.playlist_id,
             source_playlist_id: None,
             source_playlist_name: None,
@@ -264,8 +307,7 @@ pub async fn run_sync_report(
         });
     }
 
-    let base_desc = cfg
-        .apple_playlist_description
+    let base_desc = playlist_desc_tpl
         .replace("{date}", &today_str)
         .trim()
         .to_string();
@@ -277,7 +319,7 @@ pub async fn run_sync_report(
     };
 
     let mut old_ids: BTreeSet<String> = apple
-        .find_playlists_by_name(&cfg.apple_playlist_name)
+        .find_playlists_by_name(&playlist_name)
         .await?
         .into_iter()
         .filter_map(|pl| pl.get("id").and_then(|v| v.as_str()).map(ToOwned::to_owned))
@@ -288,7 +330,7 @@ pub async fn run_sync_report(
 
     // Create first, delete old only after success!
     let new_playlist_id = apple
-        .create_playlist_with_tracks(&cfg.apple_playlist_name, &matched_ids, &description)
+        .create_playlist_with_tracks(&playlist_name, &matched_ids, &description)
         .await?;
 
     old_ids.remove(&new_playlist_id);
@@ -306,10 +348,10 @@ pub async fn run_sync_report(
     }
 
     save_state(
-        &cfg.state_file,
+        &state_file,
         &SyncState {
             date: today_str.clone(),
-            playlist_name: cfg.apple_playlist_name.clone(),
+            playlist_name: playlist_name.clone(),
             playlist_id: new_playlist_id.clone(),
             source_fingerprint: fingerprint,
             source_count: source_tracks.len(),
@@ -328,7 +370,7 @@ pub async fn run_sync_report(
         skipped: false,
         dry_run: false,
         date: today_str,
-        playlist_name: cfg.apple_playlist_name.clone(),
+        playlist_name,
         playlist_id: new_playlist_id,
         source_playlist_id: None,
         source_playlist_name: None,
@@ -340,7 +382,7 @@ pub async fn run_sync_report(
     })
 }
 
-/// Import a specific NetEase playlist (share URL / short URL / ID) into Apple Music.
+/// Import a specific NetEase or QQ Music playlist (share URL / short URL / ID) into Apple Music.
 pub async fn run_import_playlist_report(
     cfg: &Config,
     playlist_ref: &str,
@@ -350,10 +392,15 @@ pub async fn run_import_playlist_report(
     log: &LogBuffer,
 ) -> Result<SyncReport> {
     let today_str = Local::now().format("%Y-%m-%d").to_string();
-    let ncm = NetEaseClient::new(log.clone());
-    let detail = ncm
-        .fetch_playlist_detail(playlist_ref, &cfg.ncm_cookie)
-        .await?;
+    let is_qq = cfg.is_qq_mode();
+    let source_label = if is_qq { "QQ音乐" } else { "网易云" };
+    let detail = if is_qq {
+        let qq = QQMusicClient::new(log.clone());
+        qq.fetch_playlist_detail(playlist_ref, &cfg.qq_cookie).await?
+    } else {
+        let ncm = NetEaseClient::new(log.clone());
+        ncm.fetch_playlist_detail(playlist_ref, &cfg.ncm_cookie).await?
+    };
     let final_name = if target_name.trim().is_empty() {
         detail.name.clone()
     } else {
@@ -361,7 +408,7 @@ pub async fn run_import_playlist_report(
     };
 
     log.info(format!(
-        "开始导入网易云歌单「{}」(id={}, 共 {} 首) -> Apple Music「{final_name}」(dry_run={dry_run}, replace={replace_existing})",
+        "开始导入{source_label}歌单「{}」(id={}, 共 {} 首) -> Apple Music「{final_name}」(dry_run={dry_run}, replace={replace_existing})",
         detail.name,
         detail.playlist_id,
         detail.tracks.len()
@@ -438,7 +485,7 @@ pub async fn run_import_playlist_report(
     };
 
     let description = format!(
-        "从网易云歌单「{}」导入（ID: {}，导入日期：{today_str}） | 导入成功 {} 首，失败 {missed_count} 首",
+        "从{source_label}歌单「{}」导入（ID: {}，导入日期：{today_str}） | 导入成功 {} 首，失败 {missed_count} 首",
         detail.name,
         detail.playlist_id,
         matched_ids.len()

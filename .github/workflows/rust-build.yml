@@ -2,6 +2,9 @@ name: Rust Build & Test
 
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - "rust-v*"
 
 permissions:
   contents: write
@@ -13,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ endsWith(github.ref_name, '-win') && fromJson('["windows-latest"]') || fromJson('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
 
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ endsWith(github.ref_name, '-win') && fromJson('["windows-latest"]') || fromJson('["ubuntu-latest", "windows-latest", "macos-latest"]') }}
 
     steps:
       - uses: actions/checkout@v4
@@ -84,5 +87,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
-          releaseName: "163music2Apple Rust ${{ github.ref_name }}"
+          releaseName: "163music2Apple ${{ github.ref_name }}"
+          releaseBody: "基于 Rust + Tauri v2 构建的跨平台原生桌面端安装包，支持网易云音乐（163music2Apple）与 QQ 音乐（QQmusic2Apple）双模式切换。"
+          releaseDraft: false
+          prerelease: false
           includeDebug: false

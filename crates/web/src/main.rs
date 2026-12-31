@@ -15,6 +15,7 @@ use serde_json::json;
 
 const INDEX_HTML: &str = include_str!("../../../web/index.html");
 const ICON_PNG: &[u8] = include_bytes!("../../../assets/icon.png");
+const ICON2_PNG: &[u8] = include_bytes!("../../../assets/icon2.png");
 
 #[derive(Debug, Parser)]
 #[command(
@@ -114,6 +115,19 @@ async fn index_handler() -> Response {
 
 async fn icon_handler() -> Response {
     let mut resp = (StatusCode::OK, ICON_PNG).into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("image/png"),
+    );
+    resp.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("public, max-age=86400"),
+    );
+    resp
+}
+
+async fn icon2_handler() -> Response {
+    let mut resp = (StatusCode::OK, ICON2_PNG).into_response();
     resp.headers_mut().insert(
         header::CONTENT_TYPE,
         HeaderValue::from_static("image/png"),
@@ -332,6 +346,7 @@ async fn main() {
         .route("/", get(index_handler))
         .route("/index.html", get(index_handler))
         .route("/icon.png", get(icon_handler))
+        .route("/icon2.png", get(icon2_handler))
         .route("/api/auth-status", get(auth_status))
         .route("/api/config", get(get_config).post(update_config))
         .route("/api/credentials/verify-and-save", post(verify_and_save_credentials))

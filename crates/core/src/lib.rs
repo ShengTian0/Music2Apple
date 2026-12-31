@@ -6,6 +6,7 @@ pub mod logging;
 pub mod matcher;
 pub mod models;
 pub mod netease;
+pub mod qqmusic;
 pub mod scheduler;
 pub mod sync;
 
@@ -463,5 +464,66 @@ mod tests {
 
         let deduped = dedupe_keep_order(vec!["a".into(), "b".into(), "a".into(), "c".into(), "b".into()]);
         assert_eq!(deduped, vec!["a", "b", "c"]);
+    }
+
+    #[test]
+    fn test_qq_cookie_and_gtk() {
+        use crate::qqmusic::{compute_qq_gtk, parse_qq_cookie};
+
+        let parsed = parse_qq_cookie("uin=o0123456789; qm_keyst=Q_H_L_5abc123; foo=bar").unwrap();
+        assert_eq!(parsed.uin, "123456789");
+        assert_eq!(parsed.auth_key, "Q_H_L_5abc123");
+        assert_eq!(parsed.g_tk, compute_qq_gtk("Q_H_L_5abc123"));
+
+        assert!(parse_qq_cookie("uin=12345").is_err());
+        assert!(parse_qq_cookie("qm_keyst=abc").is_err());
+    }
+
+    #[test]
+    fn test_qq_playlist_id_and_daily30_extraction() {
+        use crate::qqmusic::{extract_daily_30_playlist_id, parse_qq_playlist_id_sync, parse_qq_song};
+
+        assert_eq!(
+            parse_qq_playlist_id_sync("3602407677").as_deref(),
+            Some("3602407677")
+        );
+        assert_eq!(
+            parse_qq_playlist_id_sync("https://y.qq.com/n/ryqq/playlist/8939448853").as_deref(),
+            Some("8939448853")
+        );
+        assert_eq!(
+            parse_qq_playlist_id_sync("分享歌单 https://i.y.qq.com/n2/m/share/details/taoge.html?id=7123456789 快来听").as_deref(),
+            Some("7123456789")
+        );
+
+        let feed = json!({
+            "recommend": {
+                "data": {
+                    "v_shelf": [{
+                        "v_niche": [{
+                            "v_card": [
+                                {"title": "随便听听", "id": "111"},
+                                {"title": "每日30首", "id": "9876543210", "subtype": 510}
+                            ]
+                        }]
+                    }]
+                }
+            }
+        });
+        assert_eq!(extract_daily_30_playlist_id(&feed).as_deref(), Some("9876543210"));
+
+        let song = parse_qq_song(&json!({
+            "id": 102030,
+            "title": "晴天",
+            "singer": [{"name": "周杰伦"}],
+            "album": {"name": "叶惠美"},
+            "interval": 269
+        }))
+        .unwrap();
+        assert_eq!(song.track_id, "102030");
+        assert_eq!(song.name, "晴天");
+        assert_eq!(song.artists, vec!["周杰伦"]);
+        assert_eq!(song.album, "叶惠美");
+        assert_eq!(song.duration_ms, 269_000);
     }
 }

@@ -9,6 +9,12 @@ pub enum AppError {
     #[error("网易云接口异常: {0}")]
     NetEaseApi(String),
 
+    #[error("QQ音乐认证失败: {0}")]
+    QQAuth(String),
+
+    #[error("QQ音乐接口异常: {0}")]
+    QQApi(String),
+
     #[error("Apple Music 认证失败: {0}")]
     AppleAuth(String),
 
@@ -31,7 +37,10 @@ pub enum AppError {
 impl AppError {
     /// Returns true if the error is an authentication/credential failure (maps to exit code 2).
     pub fn is_auth_error(&self) -> bool {
-        matches!(self, AppError::NetEaseAuth(_) | AppError::AppleAuth(_))
+        matches!(
+            self,
+            AppError::NetEaseAuth(_) | AppError::QQAuth(_) | AppError::AppleAuth(_)
+        )
     }
 }
 

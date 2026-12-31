@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="icon" id="appFavicon" type="image/png" href="icon.png">
   <title>163music2Apple</title>
   <style>
     :root {
@@ -87,6 +87,102 @@
       --shadow-md: 0 4px 20px rgba(0, 0, 0, 0.35);
       --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.58);
       --ring: 0 0 0 3px rgba(251, 60, 102, 0.24);
+    }
+
+    /* ── QQ Music Green Theme Overrides ── */
+    html[data-source="qq"] {
+      --accent: #1db954;
+      --accent-2: #22c55e;
+      --accent-hover: #15803d;
+      --accent-soft: rgba(29, 185, 84, 0.11);
+      --accent-border: rgba(29, 185, 84, 0.34);
+      --ncm-bg: linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%);
+      --ncm-border: #bbf7d0;
+      --ncm-title: #14532d;
+      --ring: 0 0 0 3px rgba(29, 185, 84, 0.18);
+    }
+    html[data-theme="dark"][data-source="qq"] {
+      --accent: #31c27c;
+      --accent-2: #4ade80;
+      --accent-hover: #1db954;
+      --accent-soft: rgba(49, 194, 124, 0.16);
+      --accent-border: rgba(49, 194, 124, 0.38);
+      --ncm-bg: linear-gradient(135deg, rgba(29, 185, 84, 0.16) 0%, rgba(21, 128, 61, 0.08) 100%);
+      --ncm-border: rgba(49, 194, 124, 0.36);
+      --ncm-title: #86efac;
+      --ring: 0 0 0 3px rgba(49, 194, 124, 0.24);
+    }
+    html[data-source="qq"] body {
+      background:
+        radial-gradient(640px 420px at 0% 0%, rgba(29, 185, 84, 0.11), transparent 62%),
+        radial-gradient(580px 400px at 100% 0%, rgba(16, 185, 129, 0.08), transparent 62%),
+        radial-gradient(520px 360px at 50% 100%, rgba(34, 197, 94, 0.05), transparent 70%),
+        var(--bg);
+    }
+    html[data-source="qq"] .logo-wrap::after {
+      background: linear-gradient(135deg, #1db954, #10b981);
+    }
+    html[data-source="qq"] .btn.primary {
+      box-shadow: 0 4px 12px rgba(29, 185, 84, 0.28);
+    }
+    html[data-source="qq"] .btn.primary:hover:not(:disabled) {
+      box-shadow: 0 6px 16px rgba(29, 185, 84, 0.38);
+    }
+    html[data-source="qq"] .platform-tag.ncm {
+      background: #1db954;
+    }
+
+    .mode-switch-btn {
+      appearance: none;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 650;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.18s var(--ease);
+      margin-left: 4px;
+    }
+    .mode-switch-btn.to-qq {
+      background: rgba(29, 185, 84, 0.11);
+      color: #15803d;
+      border: 1px solid rgba(29, 185, 84, 0.38);
+    }
+    html[data-theme="dark"] .mode-switch-btn.to-qq {
+      background: rgba(49, 194, 124, 0.16);
+      color: #4ade80;
+      border-color: rgba(49, 194, 124, 0.42);
+    }
+    .mode-switch-btn.to-qq:hover:not(:disabled) {
+      background: #1db954;
+      color: #fff;
+      border-color: #1db954;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(29, 185, 84, 0.28);
+    }
+    .mode-switch-btn.to-ncm {
+      background: rgba(225, 29, 72, 0.1);
+      color: #e11d48;
+      border: 1px solid rgba(225, 29, 72, 0.34);
+    }
+    html[data-theme="dark"] .mode-switch-btn.to-ncm {
+      background: rgba(251, 60, 102, 0.16);
+      color: #fda4af;
+      border-color: rgba(251, 60, 102, 0.42);
+    }
+    .mode-switch-btn.to-ncm:hover:not(:disabled) {
+      background: #e11d48;
+      color: #fff;
+      border-color: #e11d48;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(225, 29, 72, 0.28);
+    }
+    .mode-switch-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
     }
 
     * { box-sizing: border-box; }
@@ -1554,7 +1650,7 @@
           <button type="button" class="menu-item" onclick="closeMenus(); openAboutModal()">
             <span class="menu-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-              关于 163music2Apple
+              <span id="menuAboutLabel">关于 163music2Apple</span>
             </span>
           </button>
         </div>
@@ -1562,6 +1658,7 @@
     </div>
 
     <div class="menubar-right">
+      <button type="button" class="mode-switch-btn to-qq" id="btnSwitchMode" onclick="toggleAppMode()">切换至 QQmusic2Apple</button>
       <button type="button" class="icon-btn" id="themeToggle" title="切换浅色 / 深色主题" onclick="toggleTheme()">
         <svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         <svg id="iconSun" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -1575,14 +1672,14 @@
       <header class="hero">
         <div class="brand">
           <div class="logo-wrap">
-            <img class="logo-img" src="icon.png" alt="163music2Apple 图标">
+            <img class="logo-img" id="appLogoImg" src="icon.png" alt="163music2Apple 图标">
           </div>
           <div>
             <h1>
               <span id="appHeadline">163music2Apple 桌面端</span>
               <span class="ver-tag">v2.0.0</span>
             </h1>
-            <p class="subtitle">网易云每日推荐 → Apple Music 固定歌单</p>
+            <p class="subtitle" id="appSubtitle">网易云每日推荐 → Apple Music 固定歌单</p>
           </div>
         </div>
         <div class="run-pill" id="runPill">
@@ -1601,7 +1698,7 @@
       <section class="stats">
         <div class="stat-card">
           <div class="stat-top">
-            <span class="stat-label">网易云音乐</span>
+            <span class="stat-label" id="statSourceLabel">网易云音乐</span>
             <span class="stat-ico ncm">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
             </span>
@@ -1875,7 +1972,7 @@
               <thead>
                 <tr>
                   <th style="width:48px;">#</th>
-                  <th>网易云歌曲</th>
+                  <th id="matchSourceCol">网易云歌曲</th>
                   <th>Apple Music 匹配</th>
                   <th style="width:120px;">分数</th>
                   <th style="width:94px;">状态</th>
@@ -1936,27 +2033,37 @@
         <button type="button" class="btn guide-pill" onclick="openGuideModal()">? 获取教程</button>
       </div>
 
-      <!-- 区域 1：网易云音乐 -->
+      <!-- 区域 1：网易云音乐 / QQ音乐（随模式切换） -->
       <div class="cred-zone ncm">
         <div class="cred-head">
           <span class="cred-title-group">
-            <span class="platform-tag ncm">网易云</span>
-            <span>网易云音乐（NCM_COOKIE）</span>
+            <span class="platform-tag ncm" id="credSourceBadge">网易云</span>
+            <span id="credSourceTitle">网易云音乐（NCM_COOKIE）</span>
           </span>
           <span class="cred-status" id="ncmStatusHint">未配置</span>
         </div>
-        <div class="input-eye-wrap">
+        <div id="ncmInputWrap" class="input-eye-wrap">
           <input type="password" id="ncmCookie" placeholder="留空保持现有值；粘贴 MUSIC_U=... 或整段 Cookie" autocomplete="off" spellcheck="false">
-          <button type="button" class="eye-btn" title="显示内容" aria-label="显示或隐藏 NCM_COOKIE" onclick="toggleInputMask('ncmCookie', this)">
+          <button type="button" class="eye-btn" title="显示内容" aria-label="显示或隐藏凭证内容" onclick="toggleInputMask('ncmCookie', this)">
             <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="m14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
             <svg class="icon-eye-on" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
-        <div class="cred-ops">
-          <button type="button" class="btn sm" onclick="openExternal('https://music.163.com')">打开网易云音乐</button>
-          <button type="button" class="link-btn danger" onclick="clearSecret('ncm')">清空已保存</button>
+        <div id="qqInputWrap" style="display:none; flex-direction:column; gap:8px;">
+          <input type="text" id="qqUin" placeholder="留空保持现有值；粘贴筛选到的 uin（或微信登录 wxuin）的值" autocomplete="off" spellcheck="false">
+          <div class="input-eye-wrap">
+            <input type="password" id="qqKeyst" placeholder="留空保持现有值；粘贴筛选到的 qm_keyst（或 qqmusic_key）的值" autocomplete="off" spellcheck="false">
+            <button type="button" class="eye-btn" title="显示内容" aria-label="显示或隐藏 qm_keyst" onclick="toggleInputMask('qqKeyst', this)">
+              <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="m14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+              <svg class="icon-eye-on" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
         </div>
-        <p class="cred-note">说明：网易云扫码登录接口存在风控限制（8821 / -462），暂不支持自动登录，请在系统浏览器登录 music.163.com 后手动复制 MUSIC_U=... 或整段 Cookie。</p>
+        <div class="cred-ops">
+          <button type="button" class="btn sm" id="btnOpenSourceSite" onclick="openSourceSite()">打开网易云音乐</button>
+          <button type="button" class="link-btn danger" onclick="clearSecret('source')">清空已保存</button>
+        </div>
+        <p class="cred-note" id="credSourceNote">说明：网易云扫码登录接口存在风控限制（8821 / -462），暂不支持自动登录，请在系统浏览器登录 music.163.com 后手动复制 MUSIC_U=... 或整段 Cookie。</p>
       </div>
 
       <!-- 区域 2：Apple Music -->
@@ -1999,7 +2106,7 @@
       <div class="modal-head">
         <h2 class="modal-title">获取凭证教程（Chrome / Edge 中文界面）</h2>
       </div>
-      <div class="guide-step">
+      <div class="guide-step" id="guideStepSource">
         <strong class="step-h"><span class="platform-tag ncm">1</span> NCM_COOKIE（网易云音乐）</strong>
         登录 <a href="#" class="apple-link" onclick="event.preventDefault(); openExternal('https://music.163.com')">https://music.163.com</a>
         → 按 <code>F12</code> → 切到「应用程序」→「Cookie」→ <code>https://music.163.com</code>
@@ -2022,10 +2129,10 @@
   <div class="modal-mask" id="aboutModal" onclick="maskClose(event, 'aboutModal')">
     <div class="modal sm">
       <div class="about-hero">
-        <img src="icon.png" alt="163music2Apple">
+        <img id="aboutLogoImg" src="icon.png" alt="163music2Apple">
         <div>
-          <h2 class="modal-title" style="margin-bottom: 3px;">163music2Apple <span class="ver-tag">v2.0.0</span></h2>
-          <p class="subtitle" style="margin:0;">网易云每日推荐自动同步 &amp; 歌单导入 Apple Music 工具</p>
+          <h2 class="modal-title" style="margin-bottom: 3px;"><span id="aboutAppName">163music2Apple</span> <span class="ver-tag">v2.0.0</span></h2>
+          <p class="subtitle" style="margin:0;" id="aboutAppDesc">网易云每日推荐自动同步 &amp; 歌单导入 Apple Music 工具</p>
         </div>
       </div>
 
@@ -2107,6 +2214,7 @@
     }
 
     var accessToken = safeStorageGet("session", "n2a_token", "");
+    var currentAppMode = "netease";
     var currentTab = "daily";
     var currentMatchFilter = "all";
     var currentPlaylistFilter = "all";
@@ -2151,12 +2259,136 @@
     if (HAS_TAURI_IPC) {
       document.getElementById("autostartRow").style.display = "flex";
       document.getElementById("webTokenField").style.display = "none";
-      document.getElementById("appHeadline").textContent = "163music2Apple 桌面端";
       document.getElementById("aboutRuntime").textContent = "基于 Rust 构建（Tauri v2 原生桌面端，零监听端口）";
     } else {
-      document.getElementById("appHeadline").textContent = "163music2Apple 控制台";
       document.getElementById("aboutRuntime").textContent = "基于 Rust 构建（Axum Web 控制台，单文件部署）";
       document.getElementById("statAutoSub").textContent = "可配合系统 systemd / 计划任务";
+    }
+
+    function isQQMode() {
+      return currentAppMode === "qq";
+    }
+
+    function applyAppMode(mode) {
+      const qq = mode === "qq";
+      currentAppMode = qq ? "qq" : "netease";
+      document.documentElement.setAttribute("data-source", currentAppMode);
+
+      const suffix = HAS_TAURI_IPC ? "桌面端" : "控制台";
+      const appName = qq ? "QQmusic2Apple" : "163music2Apple";
+      const iconSrc = qq ? "icon2.png" : "icon.png";
+      document.title = appName;
+      const fav = document.getElementById("appFavicon");
+      if (fav) fav.href = iconSrc;
+      const heroLogo = document.getElementById("appLogoImg");
+      if (heroLogo) { heroLogo.src = iconSrc; heroLogo.alt = `${appName} 图标`; }
+      const aboutLogo = document.getElementById("aboutLogoImg");
+      if (aboutLogo) { aboutLogo.src = iconSrc; aboutLogo.alt = appName; }
+      document.getElementById("appHeadline").textContent = `${appName} ${suffix}`;
+      document.getElementById("appSubtitle").textContent = qq
+        ? "QQ音乐每日30首 → Apple Music 固定歌单"
+        : "网易云每日推荐 → Apple Music 固定歌单";
+
+      const switchBtn = document.getElementById("btnSwitchMode");
+      if (switchBtn) {
+        switchBtn.textContent = qq ? "切换至 163music2Apple" : "切换至 QQmusic2Apple";
+        switchBtn.className = qq ? "mode-switch-btn to-ncm" : "mode-switch-btn to-qq";
+      }
+
+      document.getElementById("menuAboutLabel").textContent = `关于 ${appName}`;
+      document.getElementById("aboutAppName").textContent = appName;
+      document.getElementById("aboutAppDesc").textContent = qq
+        ? "QQ音乐每日30首自动同步 & 歌单导入 Apple Music 工具"
+        : "网易云每日推荐自动同步 & 歌单导入 Apple Music 工具";
+
+      document.getElementById("statSourceLabel").textContent = qq ? "QQ音乐" : "网易云音乐";
+      document.getElementById("matchSourceCol").textContent = qq ? "QQ音乐歌曲" : "网易云歌曲";
+
+      document.getElementById("playlistName").placeholder = qq ? "QQ音乐每日30首" : "网易云每日推荐";
+      document.getElementById("playlistDesc").placeholder = qq
+        ? "由QQ音乐每日30首自动同步（更新时间：{date}）"
+        : "由网易云音乐每日推荐自动同步（更新时间：{date}）";
+      document.getElementById("playlistRef").placeholder = qq
+        ? "粘贴 QQ 音乐歌单分享链接（含 c6.y.qq.com 短链、y.qq.com 链接）或数字 ID"
+        : "粘贴网易云歌单分享链接（含 163cn.tv 短链、分享文案）或数字 ID";
+      document.getElementById("playlistTargetName").placeholder = qq
+        ? "留空则自动使用QQ音乐原歌单名称"
+        : "留空则自动使用网易云原歌单名称";
+
+      document.getElementById("credSourceBadge").textContent = qq ? "QQ音乐" : "网易云";
+      document.getElementById("credSourceTitle").textContent = qq
+        ? "QQ音乐（uin + qm_keyst）"
+        : "网易云音乐（NCM_COOKIE）";
+      document.getElementById("ncmInputWrap").style.display = qq ? "none" : "flex";
+      document.getElementById("qqInputWrap").style.display = qq ? "flex" : "none";
+      document.getElementById("btnOpenSourceSite").textContent = qq ? "打开 QQ 音乐" : "打开网易云音乐";
+      document.getElementById("credSourceNote").textContent = qq
+        ? "说明：在浏览器登录 y.qq.com → F12 →「应用程序」→「Cookie」→ https://y.qq.com，分别筛选 uin 与 qm_keyst 复制值，粘贴到上方两个输入框即可（Apple Music 凭证与网易云模式共用，已保存过无需重复填写）。"
+        : "说明：网易云扫码登录接口存在风控限制（8821 / -462），暂不支持自动登录，请在系统浏览器登录 music.163.com 后手动复制 MUSIC_U=... 或整段 Cookie。";
+
+      const guideStep = document.getElementById("guideStepSource");
+      if (guideStep) {
+        guideStep.innerHTML = qq
+          ? `<strong class="step-h"><span class="platform-tag ncm">1</span> QQ音乐（uin 与 qm_keyst）</strong>
+            登录 <a href="#" class="apple-link" onclick="event.preventDefault(); openExternal('https://y.qq.com')">https://y.qq.com</a>
+            → 按 <code>F12</code> → 切到「应用程序」→「Cookie」→ <code>https://y.qq.com</code>
+            → 分别在筛选器搜索 <code>uin</code>（微信登录搜 <code>wxuin</code>）和 <code>qm_keyst</code>（或 <code>qqmusic_key</code>），复制它们的值并分别粘贴到对应输入框即可。`
+          : `<strong class="step-h"><span class="platform-tag ncm">1</span> NCM_COOKIE（网易云音乐）</strong>
+            登录 <a href="#" class="apple-link" onclick="event.preventDefault(); openExternal('https://music.163.com')">https://music.163.com</a>
+            → 按 <code>F12</code> → 切到「应用程序」→「Cookie」→ <code>https://music.163.com</code>
+            → 筛选 <code>MUSIC_U</code> 并复制值（约 150~300 字符），填入 <code>MUSIC_U=你的值</code>。`;
+      }
+    }
+
+    function openSourceSite() {
+      openExternal(isQQMode() ? "https://y.qq.com" : "https://music.163.com");
+    }
+
+    async function toggleAppMode() {
+      const nextMode = isQQMode() ? "netease" : "qq";
+      const btn = document.getElementById("btnSwitchMode");
+      if (btn) btn.disabled = true;
+      try {
+        const payload = { app_mode: nextMode };
+        const res = HAS_TAURI_IPC
+          ? await tauriInvoke("update_config", { payload })
+          : await apiFetch("/api/config", { method: "POST", body: JSON.stringify(payload) });
+
+        // Reset transient view state for clean mode switch
+        selectedPlaylistId = "";
+        userPlaylists = [];
+        lastMatchResults = [];
+        lastPlaylistsSig = "";
+        lastMatchSig = "";
+        document.getElementById("playlistRef").value = "";
+        document.getElementById("playlistTargetName").value = "";
+        document.getElementById("ncmCookie").value = "";
+        document.getElementById("qqUin").value = "";
+        document.getElementById("qqKeyst").value = "";
+        document.getElementById("statNcm").textContent = "待检测";
+        document.getElementById("statNcmSub").textContent = "切换模式后检测";
+        document.getElementById("statLastSync").textContent = "尚未同步";
+        document.getElementById("statLastSyncSub").textContent = "—";
+        document.getElementById("syncRateBar").style.width = "0%";
+        document.getElementById("matchSummary").textContent = "点击「试运行」或「立即同步」后显示匹配明细";
+        document.getElementById("matchBody").innerHTML = `<tr><td colspan="5" class="empty">点击「试运行」或「立即同步」后这里会显示每首歌的匹配结果</td></tr>`;
+        document.getElementById("tabMatchCount").style.display = "none";
+        document.getElementById("plHint").textContent = "点击「读取账号歌单」可从已创建/已收藏的歌单中选择，或直接在上方粘贴链接";
+        renderUserPlaylists([]);
+
+        applyConfigToForm(res.config);
+        await pollStatus();
+
+        const hasSource = nextMode === "qq" ? res.config.has_qq_cookie : res.config.has_ncm_cookie;
+        showToast(nextMode === "qq" ? "已切换至 QQmusic2Apple 模式（已设为下次默认）" : "已切换至 163music2Apple 模式（已设为下次默认）", "ok");
+        if (hasSource || res.config.has_apple_token) {
+          setTimeout(() => startTask("check"), 250);
+        }
+      } catch (err) {
+        showToast(err.message || String(err), "err");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     function escapeHtml(str) {
@@ -2354,7 +2586,9 @@
 
     // ── Config Loading & Saving ──
     function updateUnconfiguredCards(cfg) {
-      if (!cfg.has_ncm_cookie) {
+      const qq = (cfg.app_mode || currentAppMode) === "qq";
+      const hasSource = qq ? cfg.has_qq_cookie : cfg.has_ncm_cookie;
+      if (!hasSource) {
         document.getElementById("statNcm").innerHTML = `<span class="badge warn">未配置</span>`;
         document.getElementById("statNcmSub").textContent = "首次使用请先配置账号凭证";
       }
@@ -2366,8 +2600,14 @@
 
     function applyConfigToForm(cfg) {
       currentConfig = cfg;
-      document.getElementById("ncmStatusHint").innerHTML = cfg.has_ncm_cookie
-        ? `<span class="cred-mask" title="${escapeHtml(cfg.ncm_cookie_mask)}">${escapeHtml(cfg.ncm_cookie_mask)}</span><span class="badge ok">已保存</span>`
+      const mode = cfg.app_mode === "qq" ? "qq" : "netease";
+      applyAppMode(mode);
+      const qq = mode === "qq";
+      const hasSource = qq ? cfg.has_qq_cookie : cfg.has_ncm_cookie;
+      const sourceMask = qq ? cfg.qq_cookie_mask : cfg.ncm_cookie_mask;
+
+      document.getElementById("ncmStatusHint").innerHTML = hasSource
+        ? `<span class="cred-mask" title="${escapeHtml(sourceMask)}">${escapeHtml(sourceMask)}</span><span class="badge ok">已保存</span>`
         : `<span class="badge warn">未配置</span>`;
       document.getElementById("appleStatusHint").innerHTML = cfg.has_apple_token
         ? `<span class="cred-mask" title="${escapeHtml(cfg.apple_token_mask)}">${escapeHtml(cfg.apple_token_mask)}</span><span class="badge ok">已保存</span>`
@@ -2381,8 +2621,12 @@
       }
 
       document.getElementById("storefront").value = cfg.apple_storefront || "cn";
-      document.getElementById("playlistName").value = cfg.apple_playlist_name || "网易云每日推荐";
-      document.getElementById("playlistDesc").value = cfg.apple_playlist_description || "";
+      document.getElementById("playlistName").value = qq
+        ? (cfg.qq_apple_playlist_name || "QQ音乐每日30首")
+        : (cfg.apple_playlist_name || "网易云每日推荐");
+      document.getElementById("playlistDesc").value = qq
+        ? (cfg.qq_apple_playlist_description || "")
+        : (cfg.apple_playlist_description || "");
       document.getElementById("minScore").value = cfg.min_match_score ?? 55;
       document.getElementById("requestDelay").value = cfg.request_delay ?? 0.8;
       document.getElementById("autoEnabled").checked = Boolean(cfg.auto_sync_enabled);
@@ -2426,16 +2670,22 @@
     }
 
     async function saveConfig() {
+      const qq = isQQMode();
       const payload = {
         apple_storefront: document.getElementById("storefront").value,
-        apple_playlist_name: document.getElementById("playlistName").value.trim(),
-        apple_playlist_description: document.getElementById("playlistDesc").value.trim(),
         min_match_score: Number(document.getElementById("minScore").value),
         request_delay: Number(document.getElementById("requestDelay").value),
         auto_sync_enabled: document.getElementById("autoEnabled").checked,
         auto_sync_time: document.getElementById("autoTime").value,
         web_access_token: document.getElementById("webAccessToken").value.trim(),
       };
+      if (qq) {
+        payload.qq_apple_playlist_name = document.getElementById("playlistName").value.trim();
+        payload.qq_apple_playlist_description = document.getElementById("playlistDesc").value.trim();
+      } else {
+        payload.apple_playlist_name = document.getElementById("playlistName").value.trim();
+        payload.apple_playlist_description = document.getElementById("playlistDesc").value.trim();
+      }
       try {
         const res = HAS_TAURI_IPC
           ? await tauriInvoke("update_config", { payload })
@@ -2453,28 +2703,59 @@
     }
 
     async function verifyAndSaveCredentials() {
-      const ncm = document.getElementById("ncmCookie").value.trim();
-      const apple = document.getElementById("appleToken").value.trim();
+      const qq = isQQMode();
+      const sourceLabel = qq ? "QQ音乐" : "网易云";
       const box = document.getElementById("credVerifyBox");
       const btn = document.getElementById("btnVerifySave");
 
-      const hasExistingNcm = Boolean(currentConfig && currentConfig.has_ncm_cookie);
+      let sourceVal = "";
+      if (qq) {
+        const uinRaw = document.getElementById("qqUin").value.trim();
+        const keystRaw = document.getElementById("qqKeyst").value.trim();
+        if (uinRaw || keystRaw) {
+          if (uinRaw.includes("=") && uinRaw.includes(";")) {
+            sourceVal = uinRaw;
+          } else if (keystRaw.includes("=") && keystRaw.includes(";")) {
+            sourceVal = keystRaw;
+          } else {
+            if (!uinRaw || !keystRaw) {
+              box.className = "verify-box show err";
+              box.innerHTML = "<strong>请同时填写 uin 和 qm_keyst</strong><div class=\"v-row\">QQ音乐需要同时提供 uin（或 wxuin）与 qm_keyst（或 qqmusic_key）两个值才能通过校验。</div>";
+              showToast("请同时填写 uin 和 qm_keyst", "warn");
+              return;
+            }
+            const uinClean = uinRaw.replace(/^(uin|wxuin|p_uin)=/i, "").trim();
+            const keyClean = keystRaw.replace(/^(qm_keyst|qqmusic_key)=/i, "").trim();
+            sourceVal = `uin=${uinClean}; qm_keyst=${keyClean}`;
+          }
+        }
+      } else {
+        sourceVal = document.getElementById("ncmCookie").value.trim();
+      }
+      const apple = document.getElementById("appleToken").value.trim();
+
+      const hasExistingSource = Boolean(currentConfig && (qq ? currentConfig.has_qq_cookie : currentConfig.has_ncm_cookie));
       const hasExistingApple = Boolean(currentConfig && currentConfig.has_apple_token);
-      if (!ncm && !hasExistingNcm && !apple && !hasExistingApple) {
+      if (!sourceVal && !hasExistingSource && !apple && !hasExistingApple) {
         box.className = "verify-box show err";
-        box.innerHTML = "<strong>请先填入凭证</strong><div class=\"v-row\">请粘贴网易云 NCM_COOKIE 与 Apple Music media-user-token 后再检测保存。</div>";
-        showToast("请先填入网易云与 Apple Music 凭证", "warn");
+        box.innerHTML = qq
+          ? "<strong>请先填入凭证</strong><div class=\"v-row\">请粘贴 QQ音乐的 uin、qm_keyst 以及 Apple Music media-user-token 后再检测保存。</div>"
+          : "<strong>请先填入凭证</strong><div class=\"v-row\">请粘贴网易云 NCM_COOKIE 与 Apple Music media-user-token 后再检测保存。</div>";
+        showToast(`请先填入${sourceLabel}与 Apple Music 凭证`, "warn");
         return;
       }
 
       const payload = {};
-      if (ncm) payload.ncm_cookie = ncm;
+      if (sourceVal) {
+        if (qq) payload.qq_cookie = sourceVal;
+        else payload.ncm_cookie = sourceVal;
+      }
       if (apple) payload.apple_media_user_token = apple;
 
       btn.disabled = true;
       btn.textContent = "正在检测凭证...";
       box.className = "verify-box show pending";
-      box.innerHTML = "<strong>正在联网校验网易云与 Apple Music 凭证...</strong><div class=\"v-row\">仅在两项凭证均验证通过后才会写入 .env。</div>";
+      box.innerHTML = `<strong>正在联网校验${sourceLabel}与 Apple Music 凭证...</strong><div class="v-row">仅在两项凭证均验证通过后才会写入 .env。</div>`;
       scheduleNextPoll(350);
 
       try {
@@ -2484,15 +2765,18 @@
 
         const n = res.report.netease;
         const a = res.report.apple;
+        const idTag = qq ? "UIN" : "UID";
         const nLine = n.ok
-          ? `<span class="badge ok">通过</span> 网易云：${escapeHtml(n.nickname)} (UID: ${escapeHtml(n.user_id)})`
-          : `<span class="badge err">失败</span> 网易云：${escapeHtml(n.message)}`;
+          ? `<span class="badge ok">通过</span> ${sourceLabel}：${escapeHtml(n.nickname)} (${idTag}: ${escapeHtml(n.user_id)})`
+          : `<span class="badge err">失败</span> ${sourceLabel}：${escapeHtml(n.message)}`;
         const aLine = a.ok
           ? `<span class="badge ok">通过</span> Apple Music：${escapeHtml(a.message)}（${a.playlist_count} 个歌单）`
           : `<span class="badge err">失败</span> Apple Music：${escapeHtml(a.message)}`;
 
         if (res.ok) {
           document.getElementById("ncmCookie").value = "";
+          document.getElementById("qqUin").value = "";
+          document.getElementById("qqKeyst").value = "";
           document.getElementById("appleToken").value = "";
           applyConfigToForm(res.config);
           box.className = "verify-box show ok";
@@ -2516,14 +2800,18 @@
     }
 
     async function clearSecret(which) {
-      const label = which === "ncm" ? "NCM_COOKIE" : "APPLE_MEDIA_USER_TOKEN";
+      const qq = isQQMode();
+      const isSource = which === "source" || which === "ncm" || which === "qq";
+      const label = isSource ? (qq ? "QQ_COOKIE" : "NCM_COOKIE") : "APPLE_MEDIA_USER_TOKEN";
       const ok = await showConfirm({
         title: "清空凭证",
         body: `确定要清空已保存的 ${label} 吗？`,
         okText: "确认清空",
       });
       if (!ok) return;
-      const payload = which === "ncm" ? { clear_ncm_cookie: true } : { clear_apple_token: true };
+      const payload = isSource
+        ? (qq ? { clear_qq_cookie: true } : { clear_ncm_cookie: true })
+        : { clear_apple_token: true };
       try {
         const res = HAS_TAURI_IPC
           ? await tauriInvoke("update_config", { payload })
@@ -2777,12 +3065,10 @@
       const box = document.getElementById("logBox");
       const meta = document.getElementById("logMeta");
       const countBadge = document.getElementById("tabLogCount");
-      const errCnt = lastLogs.filter((l) => l.level === "ERROR").length;
-
       if (lastLogs.length) {
         countBadge.style.display = "inline-flex";
-        countBadge.textContent = errCnt > 0 ? `${errCnt} ERR` : String(lastLogs.length);
-        countBadge.classList.toggle("has-err", errCnt > 0);
+        countBadge.textContent = String(lastLogs.length);
+        countBadge.classList.remove("has-err");
       } else {
         countBadge.style.display = "none";
       }
@@ -2905,7 +3191,7 @@
       }
       lastWasRunning = st.running;
 
-      ["btnVerifySave", "btnDryRun", "btnSync", "btnLoadPlaylists", "btnImportDry", "btnImportRun"].forEach((id) => {
+      ["btnVerifySave", "btnDryRun", "btnSync", "btnLoadPlaylists", "btnImportDry", "btnImportRun", "btnSwitchMode"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.disabled = st.running;
       });
@@ -2917,14 +3203,16 @@
       if (st.last_check) {
         const n = st.last_check.netease;
         const a = st.last_check.apple;
-        if (currentConfig && !currentConfig.has_ncm_cookie) {
+        const qq = (st.app_mode || currentAppMode) === "qq";
+        const hasSource = currentConfig && (qq ? currentConfig.has_qq_cookie : currentConfig.has_ncm_cookie);
+        if (currentConfig && !hasSource) {
           document.getElementById("statNcm").innerHTML = `<span class="badge warn">未配置</span>`;
           document.getElementById("statNcmSub").textContent = "首次使用请先配置账号凭证";
         } else {
           document.getElementById("statNcm").innerHTML = n.ok
             ? `<span class="badge ok">正常</span> <span>${escapeHtml(n.nickname)}</span>`
             : `<span class="badge err">异常</span>`;
-          document.getElementById("statNcmSub").textContent = n.ok ? `UID: ${n.user_id}` : n.message;
+          document.getElementById("statNcmSub").textContent = n.ok ? `${qq ? "UIN" : "UID"}: ${n.user_id}` : n.message;
         }
 
         if (currentConfig && !currentConfig.has_apple_token) {
@@ -2982,13 +3270,17 @@
         const cfg = await loadConfig();
         await pollStatus();
 
-        // 启动时自动检测凭证（与原 Python 版行为一致）
+        // 启动时自动检测凭证（与原 Python 版行为一致，按当前模式判断）
         if (!initialAutoChecked) {
           initialAutoChecked = true;
-          if (!cfg.has_ncm_cookie && !cfg.has_apple_token) {
+          const qq = cfg.app_mode === "qq";
+          const hasSource = qq ? cfg.has_qq_cookie : cfg.has_ncm_cookie;
+          if (!hasSource && !cfg.has_apple_token) {
             const go = await showConfirm({
-              title: "欢迎使用 163music2Apple",
-              body: "第一次使用请先配置账号凭证（网易云 NCM_COOKIE 与 Apple Music media-user-token）。\n\n是否现在打开「凭证配置」？",
+              title: qq ? "欢迎使用 QQmusic2Apple" : "欢迎使用 163music2Apple",
+              body: qq
+                ? "第一次使用请先配置账号凭证（QQ音乐 QQ_COOKIE 与 Apple Music media-user-token）。\n\n是否现在打开「凭证配置」？"
+                : "第一次使用请先配置账号凭证（网易云 NCM_COOKIE 与 Apple Music media-user-token）。\n\n是否现在打开「凭证配置」？",
               okText: "立即配置",
               cancelText: "稍后再说",
             });

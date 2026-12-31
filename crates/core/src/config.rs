@@ -6,40 +6,82 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, Result};
 
-/// Loaded application configuration mirroring Python's `config.Config`.
+/// Loaded application configuration mirroring Python's `config.Config`,
+/// extended with dual-mode (`netease` / `qq`) support.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
+    pub app_mode: String,
     pub ncm_cookie: String,
+    pub qq_cookie: String,
     pub apple_media_user_token: String,
     pub apple_storefront: String,
     pub apple_playlist_name: String,
     pub apple_playlist_description: String,
+    pub qq_apple_playlist_name: String,
+    pub qq_apple_playlist_description: String,
     pub apple_developer_token: String,
     pub request_delay: f64,
     pub min_match_score: f64,
     pub match_cache_file: PathBuf,
     pub state_file: PathBuf,
+    pub qq_state_file: PathBuf,
     pub dev_token_cache_file: PathBuf,
     pub auto_sync_enabled: bool,
     pub auto_sync_time: String,
     pub web_access_token: String,
 }
 
+impl Config {
+    pub fn is_qq_mode(&self) -> bool {
+        self.app_mode.eq_ignore_ascii_case("qq")
+    }
+
+    pub fn active_playlist_name(&self) -> &str {
+        if self.is_qq_mode() {
+            &self.qq_apple_playlist_name
+        } else {
+            &self.apple_playlist_name
+        }
+    }
+
+    pub fn active_playlist_description(&self) -> &str {
+        if self.is_qq_mode() {
+            &self.qq_apple_playlist_description
+        } else {
+            &self.apple_playlist_description
+        }
+    }
+
+    pub fn active_state_file(&self) -> &Path {
+        if self.is_qq_mode() {
+            &self.qq_state_file
+        } else {
+            &self.state_file
+        }
+    }
+}
+
 impl Default for Config {
     fn default() -> Self {
         let root = get_app_dir();
         Self {
+            app_mode: "netease".to_string(),
             ncm_cookie: String::new(),
+            qq_cookie: String::new(),
             apple_media_user_token: String::new(),
             apple_storefront: "cn".to_string(),
             apple_playlist_name: "网易云每日推荐".to_string(),
             apple_playlist_description: "由网易云音乐每日推荐自动同步（更新时间：{date}）"
+                .to_string(),
+            qq_apple_playlist_name: "QQ音乐每日30首".to_string(),
+            qq_apple_playlist_description: "由QQ音乐每日30首自动同步（更新时间：{date}）"
                 .to_string(),
             apple_developer_token: String::new(),
             request_delay: 0.8,
             min_match_score: 55.0,
             match_cache_file: root.join("match_cache.json"),
             state_file: root.join("state.json"),
+            qq_state_file: root.join("qq_state.json"),
             dev_token_cache_file: root.join("dev_token_cache.json"),
             auto_sync_enabled: false,
             auto_sync_time: "06:10".to_string(),
@@ -51,13 +93,18 @@ impl Default for Config {
 /// Public (masked) configuration exposed to Web and Tauri UIs.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PublicConfig {
+    pub app_mode: String,
     pub has_ncm_cookie: bool,
     pub ncm_cookie_mask: String,
+    pub has_qq_cookie: bool,
+    pub qq_cookie_mask: String,
     pub has_apple_token: bool,
     pub apple_token_mask: String,
     pub apple_storefront: String,
     pub apple_playlist_name: String,
     pub apple_playlist_description: String,
+    pub qq_apple_playlist_name: String,
+    pub qq_apple_playlist_description: String,
     pub request_delay: f64,
     pub min_match_score: f64,
     pub auto_sync_enabled: bool,
@@ -70,13 +117,22 @@ pub struct PublicConfig {
 impl PublicConfig {
     pub fn from_config(cfg: &Config, next_auto_run: String) -> Self {
         Self {
+            app_mode: if cfg.is_qq_mode() {
+                "qq".to_string()
+            } else {
+                "netease".to_string()
+            },
             has_ncm_cookie: !cfg.ncm_cookie.is_empty(),
             ncm_cookie_mask: mask_secret(&cfg.ncm_cookie),
+            has_qq_cookie: !cfg.qq_cookie.is_empty(),
+            qq_cookie_mask: mask_secret(&cfg.qq_cookie),
             has_apple_token: !cfg.apple_media_user_token.is_empty(),
             apple_token_mask: mask_secret(&cfg.apple_media_user_token),
             apple_storefront: cfg.apple_storefront.clone(),
             apple_playlist_name: cfg.apple_playlist_name.clone(),
             apple_playlist_description: cfg.apple_playlist_description.clone(),
+            qq_apple_playlist_name: cfg.qq_apple_playlist_name.clone(),
+            qq_apple_playlist_description: cfg.qq_apple_playlist_description.clone(),
             request_delay: cfg.request_delay,
             min_match_score: cfg.min_match_score,
             auto_sync_enabled: cfg.auto_sync_enabled,
@@ -365,12 +421,31 @@ pub fn load_config(env_path: Option<&Path>, override_with_file: bool) -> Config 
     };
 
     let sf = get_var("APPLE_STOREFRONT").trim().to_ascii_lowercase();
+    let raw_mode = get_var("APP_MODE").trim().to_ascii_lowercase();
+    let app_mode = if raw_mode == "qq" {
+        "qq".to_string()
+    } else {
+        "netease".to_string()
+    };
     let playlist_name = get_var("APPLE_PLAYLIST_NAME").trim().to_string();
     let raw_desc = get_var("APPLE_PLAYLIST_DESCRIPTION");
-    let desc = if raw_desc.is_empty() && !file_vars.contains_key("APPLE_PLAYLIST_DESCRIPTION") && std::env::var("APPLE_PLAYLIST_DESCRIPTION").is_err() {
+    let desc = if raw_desc.is_empty()
+        && !file_vars.contains_key("APPLE_PLAYLIST_DESCRIPTION")
+        && std::env::var("APPLE_PLAYLIST_DESCRIPTION").is_err()
+    {
         "由网易云音乐每日推荐自动同步（更新时间：{date}）".to_string()
     } else {
         raw_desc.trim().to_string()
+    };
+    let qq_playlist_name = get_var("QQ_APPLE_PLAYLIST_NAME").trim().to_string();
+    let raw_qq_desc = get_var("QQ_APPLE_PLAYLIST_DESCRIPTION");
+    let qq_desc = if raw_qq_desc.is_empty()
+        && !file_vars.contains_key("QQ_APPLE_PLAYLIST_DESCRIPTION")
+        && std::env::var("QQ_APPLE_PLAYLIST_DESCRIPTION").is_err()
+    {
+        "由QQ音乐每日30首自动同步（更新时间：{date}）".to_string()
+    } else {
+        raw_qq_desc.trim().to_string()
     };
     let auto_time = get_var("AUTO_SYNC_TIME").trim().to_string();
 
@@ -384,7 +459,9 @@ pub fn load_config(env_path: Option<&Path>, override_with_file: bool) -> Config 
         .unwrap_or(55.0);
 
     Config {
+        app_mode,
         ncm_cookie: get_var("NCM_COOKIE").trim().to_string(),
+        qq_cookie: get_var("QQ_COOKIE").trim().to_string(),
         apple_media_user_token: get_var("APPLE_MEDIA_USER_TOKEN").trim().to_string(),
         apple_storefront: if sf.is_empty() { "cn".to_string() } else { sf },
         apple_playlist_name: if playlist_name.is_empty() {
@@ -393,11 +470,18 @@ pub fn load_config(env_path: Option<&Path>, override_with_file: bool) -> Config 
             playlist_name
         },
         apple_playlist_description: desc,
+        qq_apple_playlist_name: if qq_playlist_name.is_empty() {
+            "QQ音乐每日30首".to_string()
+        } else {
+            qq_playlist_name
+        },
+        qq_apple_playlist_description: qq_desc,
         apple_developer_token: get_var("APPLE_DEVELOPER_TOKEN").trim().to_string(),
         request_delay,
         min_match_score,
         match_cache_file: resolve_path(&app_dir, &get_var("MATCH_CACHE_FILE"), "match_cache.json"),
         state_file: resolve_path(&app_dir, &get_var("STATE_FILE"), "state.json"),
+        qq_state_file: resolve_path(&app_dir, &get_var("QQ_STATE_FILE"), "qq_state.json"),
         dev_token_cache_file: resolve_path(
             &app_dir,
             &get_var("DEV_TOKEN_CACHE_FILE"),
