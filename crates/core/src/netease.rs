@@ -3,7 +3,8 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use aes::cipher::block_padding::Pkcs7;
-use aes::cipher::{BlockEncryptMut, KeyIvInit};
+use aes::cipher::{BlockEncrypt, BlockEncryptMut, KeyInit, KeyIvInit};
+use aes::Aes128;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use num_bigint::BigUint;
@@ -20,11 +21,13 @@ use crate::logging::LogBuffer;
 use crate::models::{PlaylistDetail, PlaylistSummary, SourceTrack};
 
 pub const NCM_BASE_URL: &str = "https://music.163.com";
+pub const NCM_EAPI_BASE_URL: &str = "https://interface.music.163.com";
 pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 // NetEase Web API (weapi) fixed public parameters matching music.163.com core.js.
 const WEAPI_AES_KEY: &[u8; 16] = b"0CoJUm6Qyw8W8jud";
 const WEAPI_AES_IV: &[u8; 16] = b"0102030405060708";
+const EAPI_AES_KEY: &[u8; 16] = b"e82ckenh8dichen8";
 const WEAPI_RSA_PUBKEY_HEX: &str = "010001";
 const WEAPI_RSA_MODULUS_HEX: &str = "\
 00e0b509f6259df8642dbc35662901477df22677ec152b5ff68ace615bb7b725152b3ab17a876aea\
@@ -104,6 +107,97 @@ fn aes_cbc_encrypt(text: &str, key: &[u8; 16]) -> String {
     let enc = Aes128CbcEnc::new(key.into(), WEAPI_AES_IV.into());
     let encrypted = enc.encrypt_padded_vec_mut::<Pkcs7>(text.as_bytes());
     BASE64.encode(encrypted)
+}
+
+/// Pure-Rust RFC 1321 MD5 hex digest (used for NetEase EAPI payload signing).
+pub fn md5_hex(input: &[u8]) -> String {
+    const S: [u32; 64] = [
+        7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
+        5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20,
+        4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23,
+        6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21,
+    ];
+    const K: [u32; 64] = [
+        0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501,
+        0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821,
+        0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d, 0x02441453, 0xd8a1e681, 0xe7d3fbc8,
+        0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed, 0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a,
+        0xfffa3942, 0x8771f681, 0x6d9d6122, 0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70,
+        0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665,
+        0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
+        0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391,
+    ];
+
+    let mut msg = input.to_vec();
+    let orig_bit_len = (input.len() as u64).wrapping_mul(8);
+    msg.push(0x80);
+    while (msg.len() % 64) != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&orig_bit_len.to_le_bytes());
+
+    let mut a0: u32 = 0x67452301;
+    let mut b0: u32 = 0xefcdab89;
+    let mut c0: u32 = 0x98badcfe;
+    let mut d0: u32 = 0x10325476;
+
+    for chunk in msg.chunks_exact(64) {
+        let mut m = [0u32; 16];
+        for (i, w) in m.iter_mut().enumerate() {
+            *w = u32::from_le_bytes([
+                chunk[4 * i],
+                chunk[4 * i + 1],
+                chunk[4 * i + 2],
+                chunk[4 * i + 3],
+            ]);
+        }
+        let (mut a, mut b, mut c, mut d) = (a0, b0, c0, d0);
+        for i in 0..64 {
+            let (f, g) = match i {
+                0..=15 => ((b & c) | ((!b) & d), i),
+                16..=31 => ((d & b) | ((!d) & c), (5 * i + 1) % 16),
+                32..=47 => (b ^ c ^ d, (3 * i + 5) % 16),
+                _ => (c ^ (b | (!d)), (7 * i) % 16),
+            };
+            let temp = d;
+            d = c;
+            c = b;
+            let sum = a.wrapping_add(f).wrapping_add(K[i]).wrapping_add(m[g]);
+            b = b.wrapping_add(sum.rotate_left(S[i]));
+            a = temp;
+        }
+        a0 = a0.wrapping_add(a);
+        b0 = b0.wrapping_add(b);
+        c0 = c0.wrapping_add(c);
+        d0 = d0.wrapping_add(d);
+    }
+
+    let mut digest = [0u8; 16];
+    digest[0..4].copy_from_slice(&a0.to_le_bytes());
+    digest[4..8].copy_from_slice(&b0.to_le_bytes());
+    digest[8..12].copy_from_slice(&c0.to_le_bytes());
+    digest[12..16].copy_from_slice(&d0.to_le_bytes());
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Encrypt a NetEase EAPI payload using AES-128-ECB + PKCS7 and return uppercase hex `params`.
+pub fn eapi_encrypt(api_path: &str, payload: &Value) -> Result<String> {
+    let text = serde_json::to_string(payload)?;
+    let msg = format!("nobody{api_path}use{text}md5forencrypt");
+    let digest = md5_hex(msg.as_bytes());
+    let raw = format!("{api_path}-36cd479b6b5-{text}-36cd479b6b5-{digest}");
+
+    let bytes = raw.as_bytes();
+    let pad_len = 16 - (bytes.len() % 16);
+    let mut buf = Vec::with_capacity(bytes.len() + pad_len);
+    buf.extend_from_slice(bytes);
+    buf.resize(bytes.len() + pad_len, pad_len as u8);
+
+    let cipher = Aes128::new(EAPI_AES_KEY.into());
+    for chunk in buf.chunks_exact_mut(16) {
+        cipher.encrypt_block(chunk.into());
+    }
+    Ok(buf.iter().map(|b| format!("{b:02X}")).collect())
 }
 
 fn rsa_encrypt(text: &str) -> Result<String> {
@@ -250,6 +344,7 @@ fn song_value_to_source_track(song: &Value) -> Option<SourceTrack> {
 
     Some(SourceTrack {
         track_id: song_id,
+        song_mid: String::new(),
         name,
         artists,
         album,
@@ -403,6 +498,59 @@ impl NetEaseClient {
         Ok(data)
     }
 
+    async fn eapi_post(
+        &self,
+        api_path: &str,
+        raw_cookie: &str,
+        payload: &Value,
+    ) -> Result<Value> {
+        let mut cookies = parse_cookie_string(raw_cookie)?;
+        cookies.entry("os".to_string()).or_insert_with(|| "pc".to_string());
+        cookies
+            .entry("appver".to_string())
+            .or_insert_with(|| "3.0.18.203152".to_string());
+        cookies
+            .entry("channel".to_string())
+            .or_insert_with(|| "netease".to_string());
+        let csrf = cookies.get("__csrf").cloned().unwrap_or_default();
+        let now_sec = chrono::Utc::now().timestamp();
+        let header_obj = json!({
+            "osver": "Microsoft-Windows-10-Professional-build-19045-64bit",
+            "deviceId": "undefined",
+            "os": "pc",
+            "appver": "3.0.18.203152",
+            "versioncode": "140",
+            "mobilename": "",
+            "buildver": now_sec.to_string(),
+            "resolution": "1920x1080",
+            "__csrf": csrf,
+            "channel": "netease",
+            "requestId": format!("{now_sec}_0001"),
+        });
+
+        let mut map = payload.as_object().cloned().unwrap_or_default();
+        map.insert(
+            "header".to_string(),
+            Value::String(serde_json::to_string(&header_obj)?),
+        );
+        let full_payload = Value::Object(map);
+        let params_hex = eapi_encrypt(api_path, &full_payload)?;
+        let eapi_path = api_path.replacen("/api/", "/eapi/", 1);
+        let url = format!("{NCM_EAPI_BASE_URL}{eapi_path}");
+
+        let resp = self
+            .client
+            .post(&url)
+            .header("Referer", format!("{NCM_BASE_URL}/"))
+            .header("Cookie", format_cookie_header(&cookies))
+            .form(&[("params", params_hex.as_str())])
+            .send()
+            .await?
+            .error_for_status()?;
+        let data: Value = resp.json().await?;
+        Ok(data)
+    }
+
     /// Resolve a playlist ID, following short links (e.g. `163cn.tv`) when needed.
     pub async fn parse_playlist_id(&self, raw_input: &str) -> Result<String> {
         if let Ok(id) = parse_playlist_id_sync(raw_input) {
@@ -471,6 +619,38 @@ impl NetEaseClient {
                 "网易云未登录或 Cookie 无效，接口返回: {status}"
             ))),
         }
+    }
+
+    /// Like (heart) a song on NetEase Cloud Music (`POST /eapi/radio/like` via PC EAPI to avoid weapi -460 risk control).
+    pub async fn like_song(&self, track_id: &str, raw_cookie: &str) -> Result<()> {
+        let tid = track_id.trim();
+        if tid.is_empty() {
+            return Err(AppError::NetEaseApi("歌曲 ID 为空，无法红心收藏。".to_string()));
+        }
+        let resp = self
+            .eapi_post(
+                "/api/radio/like",
+                raw_cookie,
+                &json!({
+                    "alg": "itembased",
+                    "trackId": tid,
+                    "like": true,
+                    "time": "25"
+                }),
+            )
+            .await?;
+        let code = resp.get("code").and_then(Value::as_i64).unwrap_or(-1);
+        if matches!(code, 301 | 302 | 401) {
+            return Err(AppError::NetEaseAuth(format!(
+                "网易云登录态失效，无法同步喜欢 (code={code})"
+            )));
+        }
+        if code != 200 {
+            return Err(AppError::NetEaseApi(format!(
+                "网易云红心收藏失败 (trackId={tid}, code={code}): {resp}"
+            )));
+        }
+        Ok(())
     }
 
     /// Fetch the current account's daily recommended songs (约 30 首).

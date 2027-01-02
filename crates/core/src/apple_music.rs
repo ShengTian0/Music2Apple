@@ -690,4 +690,106 @@ impl AppleMusicClient {
         ));
         Ok(playlist_id)
     }
+
+    /// Fetch all tracks inside an Apple Music library playlist that have been marked as
+    /// Favorite (`inFavorites == true`). Returns an empty list if the playlist no longer exists (404).
+    pub async fn fetch_playlist_favorited_tracks(
+        &self,
+        playlist_id: &str,
+    ) -> Result<Vec<AppleTrack>> {
+        let mut favorited = Vec::new();
+        let mut next_path = format!("/v1/me/library/playlists/{playlist_id}/tracks");
+        let mut first_page = true;
+
+        for _ in 0..30 {
+            let params_owned = vec![
+                ("limit", "100".to_string()),
+                ("extend", "inFavorites".to_string()),
+            ];
+            let query_ref: Option<&[(&str, String)]> = if first_page {
+                Some(&params_owned)
+            } else {
+                None
+            };
+            first_page = false;
+
+            let resp = self
+                .send_request(Method::GET, &next_path, true, query_ref, None)
+                .await?;
+            if resp.status().as_u16() == 404 {
+                return Ok(favorited);
+            }
+            let resp = Self::check_status(resp, &format!("读取歌单 {playlist_id} 喜爱状态")).await?;
+            let raw_text = resp.text().await.unwrap_or_default();
+            let parsed: Value = serde_json::from_str(&raw_text)?;
+
+            if let Some(items) = parsed.get("data").and_then(Value::as_array) {
+                for item in items {
+                    let Some(attrs) = item.get("attributes") else {
+                        continue;
+                    };
+                    if attrs.get("inFavorites").and_then(Value::as_bool) != Some(true) {
+                        continue;
+                    }
+                    let catalog_id = attrs
+                        .pointer("/playParams/catalogId")
+                        .and_then(Value::as_str)
+                        .or_else(|| attrs.pointer("/playParams/id").and_then(Value::as_str))
+                        .unwrap_or_default()
+                        .trim()
+                        .to_string();
+                    let name = attrs
+                        .get("name")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .trim()
+                        .to_string();
+                    let artist = attrs
+                        .get("artistName")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .trim()
+                        .to_string();
+                    let album = attrs
+                        .get("albumName")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .trim()
+                        .to_string();
+                    let duration_ms = attrs
+                        .get("durationInMillis")
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0);
+                    if !catalog_id.is_empty() || !name.is_empty() {
+                        favorited.push(AppleTrack {
+                            song_id: catalog_id,
+                            name,
+                            artist,
+                            album,
+                            duration_ms,
+                            url: String::new(),
+                        });
+                    }
+                }
+            }
+
+            let Some(next) = parsed
+                .get("next")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            else {
+                break;
+            };
+            next_path = if next.contains("extend=") {
+                next.to_string()
+            } else if next.contains('?') {
+                format!("{next}&extend=inFavorites")
+            } else {
+                format!("{next}?extend=inFavorites")
+            };
+        }
+
+        Ok(favorited)
+    }
 }

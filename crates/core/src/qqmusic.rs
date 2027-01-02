@@ -2,6 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 use std::time::Duration;
 
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
 use regex::Regex;
 use reqwest::Client;
 use serde_json::{json, Value};
@@ -22,6 +24,112 @@ pub struct ParsedQQCookie {
     pub uin: String,
     pub auth_key: String,
     pub g_tk: i64,
+}
+
+/// Pure-Rust RFC 3174 SHA-1 digest (20 bytes), used for QQ Music `zzc` request signing.
+pub fn sha1_digest(input: &[u8]) -> [u8; 20] {
+    let mut msg = input.to_vec();
+    let orig_bit_len = (input.len() as u64).wrapping_mul(8);
+    msg.push(0x80);
+    while (msg.len() % 64) != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&orig_bit_len.to_be_bytes());
+
+    let mut h0: u32 = 0x67452301;
+    let mut h1: u32 = 0xefcdab89;
+    let mut h2: u32 = 0x98badcfe;
+    let mut h3: u32 = 0x10325476;
+    let mut h4: u32 = 0xc3d2e1f0;
+
+    for chunk in msg.chunks_exact(64) {
+        let mut w = [0u32; 80];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                chunk[4 * i],
+                chunk[4 * i + 1],
+                chunk[4 * i + 2],
+                chunk[4 * i + 3],
+            ]);
+        }
+        for i in 16..80 {
+            w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+        }
+
+        let (mut a, mut b, mut c, mut d, mut e) = (h0, h1, h2, h3, h4);
+        for (i, &wi) in w.iter().enumerate() {
+            let (f, k) = match i {
+                0..=19 => ((b & c) | ((!b) & d), 0x5a827999),
+                20..=39 => (b ^ c ^ d, 0x6ed9eba1),
+                40..=59 => ((b & c) | (b & d) | (c & d), 0x8f1bbcdc),
+                _ => (b ^ c ^ d, 0xca62c1d6),
+            };
+            let temp = a
+                .rotate_left(5)
+                .wrapping_add(f)
+                .wrapping_add(e)
+                .wrapping_add(k)
+                .wrapping_add(wi);
+            e = d;
+            d = c;
+            c = b.rotate_left(30);
+            b = a;
+            a = temp;
+        }
+
+        h0 = h0.wrapping_add(a);
+        h1 = h1.wrapping_add(b);
+        h2 = h2.wrapping_add(c);
+        h3 = h3.wrapping_add(d);
+        h4 = h4.wrapping_add(e);
+    }
+
+    let mut out = [0u8; 20];
+    out[0..4].copy_from_slice(&h0.to_be_bytes());
+    out[4..8].copy_from_slice(&h1.to_be_bytes());
+    out[8..12].copy_from_slice(&h2.to_be_bytes());
+    out[12..16].copy_from_slice(&h3.to_be_bytes());
+    out[16..20].copy_from_slice(&h4.to_be_bytes());
+    out
+}
+
+/// Compute QQ Music web `zzc` signature for `u.y.qq.com/cgi-bin/musics.fcg`.
+pub fn compute_qq_zzc_sign(payload: &str) -> String {
+    const PART_1_INDEXES: [usize; 8] = [23, 14, 6, 36, 16, 40, 7, 19];
+    const PART_2_INDEXES: [usize; 8] = [16, 1, 32, 12, 19, 27, 8, 5];
+    const SCRAMBLE_VALUES: [u8; 20] = [
+        89, 39, 179, 150, 218, 82, 58, 252, 177, 52, 186, 123, 120, 64, 242, 133, 143, 161, 121,
+        179,
+    ];
+
+    let digest = sha1_digest(payload.as_bytes());
+    let hex_upper: String = digest.iter().map(|b| format!("{b:02X}")).collect();
+    let hex_bytes = hex_upper.as_bytes();
+
+    let mut part_1 = String::new();
+    for &idx in &PART_1_INDEXES {
+        if idx < hex_bytes.len() {
+            part_1.push(hex_bytes[idx] as char);
+        }
+    }
+    let mut part_2 = String::new();
+    for &idx in &PART_2_INDEXES {
+        if idx < hex_bytes.len() {
+            part_2.push(hex_bytes[idx] as char);
+        }
+    }
+
+    let mut part_3_raw = [0u8; 20];
+    for (i, &sv) in SCRAMBLE_VALUES.iter().enumerate() {
+        part_3_raw[i] = sv ^ digest[i];
+    }
+    let part_3: String = BASE64
+        .encode(part_3_raw)
+        .chars()
+        .filter(|&c| c != '\\' && c != '/' && c != '+' && c != '=')
+        .collect();
+
+    format!("zzc{part_1}{part_3}{part_2}").to_ascii_lowercase()
 }
 
 /// Compute QQ Music `g_tk` token from `qm_keyst` / `qqmusic_key` / `p_skey` / `skey`.
@@ -201,6 +309,9 @@ pub fn parse_qq_song(item: &Value) -> Option<SourceTrack> {
             .or_else(|| item.get("mid"))
             .or_else(|| item.get("songmid")),
     );
+    let song_mid = value_to_trimmed_string(
+        item.get("mid").or_else(|| item.get("songmid")),
+    );
 
     let artists: Vec<String> = item
         .get("singer")
@@ -239,6 +350,7 @@ pub fn parse_qq_song(item: &Value) -> Option<SourceTrack> {
         } else {
             track_id
         },
+        song_mid,
         name,
         artists,
         album,
@@ -402,6 +514,96 @@ impl QQMusicClient {
             .filter(|s| !s.is_empty() && s != "0");
 
         Ok((nickname, cookie.uin, like_id))
+    }
+
+    /// Add a song to QQ Music "我喜欢" (`dirId = 201`) via signed `musics.fcg` (`music.musicasset.PlaylistDetailWrite.AddSonglist`).
+    pub async fn like_song(&self, track_id: &str, _song_mid: &str, raw_cookie: &str) -> Result<()> {
+        let cookie = parse_qq_cookie(raw_cookie)?;
+        let song_id_num: i64 = track_id.trim().parse().unwrap_or(0);
+        if song_id_num <= 0 {
+            return Err(AppError::QQApi(
+                "缺少有效的 QQ 音乐歌曲 ID，无法收藏到「我喜欢」。".to_string(),
+            ));
+        }
+
+        let uin_num: u64 = cookie.uin.parse().unwrap_or(0);
+        let body = json!({
+            "comm": {
+                "cv": 4747474,
+                "ct": 24,
+                "format": "json",
+                "inCharset": "utf-8",
+                "outCharset": "utf-8",
+                "notice": 0,
+                "platform": "yqq.json",
+                "needNewCode": 1,
+                "uin": uin_num,
+                "g_tk_new_20200303": cookie.g_tk,
+                "g_tk": cookie.g_tk
+            },
+            "req_1": {
+                "module": "music.musicasset.PlaylistDetailWrite",
+                "method": "AddSonglist",
+                "param": {
+                    "dirId": 201,
+                    "v_songInfo": [{
+                        "songType": 0,
+                        "songId": song_id_num
+                    }]
+                }
+            }
+        });
+
+        let payload_str = serde_json::to_string(&body)?;
+        let sign = compute_qq_zzc_sign(&payload_str);
+        let ts_ms = chrono::Utc::now().timestamp_millis();
+        let url = format!("https://u.y.qq.com/cgi-bin/musics.fcg?_={ts_ms}&sign={sign}");
+
+        let resp = self
+            .http
+            .post(&url)
+            .header("Content-Type", "application/json")
+            .header("Referer", QQ_REFERER)
+            .header("Origin", QQ_ORIGIN)
+            .header("Cookie", &cookie.raw_header)
+            .body(payload_str)
+            .send()
+            .await?;
+
+        let status = resp.status();
+        let raw_bytes = resp.bytes().await?;
+        // QQ Music may return GBK bytes inside `dirName` ("我喜欢"); lossy UTF-8 keeps JSON valid.
+        let text = String::from_utf8_lossy(&raw_bytes);
+        if !status.is_success() {
+            return Err(AppError::QQApi(format!(
+                "QQ音乐收藏接口返回 HTTP {status}: {}",
+                text.chars().take(200).collect::<String>()
+            )));
+        }
+        let payload: Value = serde_json::from_str(&text).map_err(|e| {
+            AppError::QQApi(format!(
+                "解析 QQ 音乐收藏接口响应失败: {e} ({})",
+                text.chars().take(200).collect::<String>()
+            ))
+        })?;
+
+        let top_code = payload.get("code").and_then(Value::as_i64).unwrap_or(-1);
+        let req_code = payload
+            .pointer("/req_1/code")
+            .and_then(Value::as_i64)
+            .unwrap_or(top_code);
+        if matches!(top_code, 1000 | 1001 | 200001) || matches!(req_code, 1000 | 1001 | 200001) {
+            return Err(AppError::QQAuth(format!(
+                "QQ音乐登录态已失效，无法同步「我喜欢」(code={req_code})"
+            )));
+        }
+        if req_code != 0 {
+            return Err(AppError::QQApi(format!(
+                "QQ音乐收藏到「我喜欢」失败 (code={req_code}): {}",
+                text.chars().take(260).collect::<String>()
+            )));
+        }
+        Ok(())
     }
 
     /// Resolve a QQ Music playlist ID from a URL, short link (`c6.y.qq.com`), share text, or raw ID.

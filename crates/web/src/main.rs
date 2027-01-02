@@ -62,6 +62,12 @@ struct ImportPlaylistPayload {
 }
 
 #[derive(Debug, Default, Deserialize)]
+struct SyncFavoritesPayload {
+    #[serde(default)]
+    dry_run: bool,
+}
+
+#[derive(Debug, Default, Deserialize)]
 struct ClearCachePayload {
     #[serde(default = "default_cache_target")]
     target: String,
@@ -252,6 +258,27 @@ async fn import_playlist(
     }
 }
 
+async fn start_sync_favorites(
+    State(ctrl): State<AppController>,
+    headers: HeaderMap,
+    payload: Option<Json<SyncFavoritesPayload>>,
+) -> Response {
+    if !is_authorized(&ctrl, &headers) {
+        return unauthorized();
+    }
+    let dry_run = payload.map(|j| j.0.dry_run).unwrap_or(false);
+    let action = if dry_run {
+        "sync_favorites_dry"
+    } else {
+        "sync_favorites"
+    };
+    if ctrl.start_sync_favorites(dry_run).await {
+        json_no_store(StatusCode::OK, json!({ "ok": true, "started": action }))
+    } else {
+        json_no_store(StatusCode::CONFLICT, json!({ "error": "已有任务正在运行" }))
+    }
+}
+
 async fn clear_cache(
     State(ctrl): State<AppController>,
     headers: HeaderMap,
@@ -355,6 +382,7 @@ async fn main() {
         .route("/api/sync", post(start_sync))
         .route("/api/playlists", post(list_playlists))
         .route("/api/import-playlist", post(import_playlist))
+        .route("/api/favorites/sync", post(start_sync_favorites))
         .route("/api/cache/clear", post(clear_cache))
         .route("/api/open-data-dir", post(open_data_dir))
         .route("/api/logs/clear", post(clear_logs))

@@ -145,6 +145,23 @@ async fn import_playlist(
 }
 
 #[tauri::command]
+async fn start_sync_favorites(
+    state: State<'_, AppState>,
+    dry_run: bool,
+) -> Result<Value, String> {
+    let action = if dry_run {
+        "sync_favorites_dry"
+    } else {
+        "sync_favorites"
+    };
+    if state.controller.start_sync_favorites(dry_run).await {
+        Ok(json!({ "ok": true, "started": action }))
+    } else {
+        Err("已有任务正在运行".to_string())
+    }
+}
+
+#[tauri::command]
 fn clear_cache(state: State<'_, AppState>, target: String) -> Result<Value, String> {
     let cfg = state.controller.get_config();
     let (removed, freed) = clear_cache_files(&cfg, &target).map_err(|e| e.to_string())?;
@@ -317,6 +334,7 @@ pub fn run() {
             start_sync,
             list_playlists,
             import_playlist,
+            start_sync_favorites,
             clear_cache,
             clear_logs,
             get_autostart,

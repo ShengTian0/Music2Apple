@@ -13,7 +13,7 @@ use crate::logging::LogBuffer;
 use crate::models::{AppleTrack, MatchResult, SourceTrack};
 
 /// Cache schema version: bump when scoring logic changes to invalidate old cached matches.
-pub const MATCHER_VERSION: i64 = 3;
+pub const MATCHER_VERSION: i64 = 4;
 
 const VERSION_KEYWORDS: &[&str] = &[
     "instrumental",
@@ -80,7 +80,7 @@ fn whitespace_re() -> &'static Regex {
 fn artist_split_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        Regex::new(r"(?i)\s*(?:/|&|,|，|、|feat\.?|ft\.?|×|x)\s*")
+        Regex::new(r"(?i)\s*(?:/|&|,|，|、|×|\bfeat\.?|\bft\.?|\bx\b)\s*")
             .expect("valid artist split regex")
     })
 }
@@ -213,9 +213,79 @@ pub fn similarity(a: &str, b: &str) -> f64 {
     (2.0 * matched as f64) / (total as f64)
 }
 
-/// Score a candidate Apple Music track against a source NetEase track (0.0..=100.0).
+/// Compute strict artist-to-artist similarity (0.0..=1.0), avoiding false-positive
+/// character overlap between unrelated Latin/ASCII artist names (e.g. "mking" vs "arkins",
+/// "bb diamond" vs "bigbang").
+fn artist_pair_similarity(sa: &str, ca: &str) -> f64 {
+    if sa.is_empty() || ca.is_empty() {
+        return 0.0;
+    }
+    if sa == ca {
+        return 1.0;
+    }
+
+    let sa_compact: String = sa.chars().filter(|c| !c.is_whitespace()).collect();
+    let ca_compact: String = ca.chars().filter(|c| !c.is_whitespace()).collect();
+    if sa_compact == ca_compact {
+        return 0.98;
+    }
+
+    let sa_tokens: Vec<&str> = sa.split_whitespace().collect();
+    let ca_tokens: Vec<&str> = ca.split_whitespace().collect();
+    let sa_is_ascii = sa.is_ascii();
+    let ca_is_ascii = ca.is_ascii();
+
+    // Whole-token subset match (e.g. "g e m" in "g e m 邓紫棋", "jay chou" in "周杰伦 jay chou")
+    if !sa_tokens.is_empty() && !ca_tokens.is_empty() {
+        let (shorter_t, longer_t) = if sa_tokens.len() <= ca_tokens.len() {
+            (&sa_tokens, &ca_tokens)
+        } else {
+            (&ca_tokens, &sa_tokens)
+        };
+        let shorter_char_len: usize = shorter_t.iter().map(|t| t.chars().count()).sum();
+        if shorter_char_len >= 2 && shorter_t.iter().all(|t| longer_t.contains(t)) {
+            return 0.92;
+        }
+    }
+
+    // CJK substring containment (e.g. "邓紫棋" in "g e m 邓紫棋", "周杰伦" in "周杰伦 jay chou")
+    if (!sa_is_ascii || !ca_is_ascii)
+        && sa_compact.chars().count().min(ca_compact.chars().count()) >= 2
+        && (ca_compact.contains(&sa_compact) || sa_compact.contains(&ca_compact))
+    {
+        return 0.92;
+    }
+
+    let sim = similarity(&sa_compact, &ca_compact);
+    if sa_is_ascii && ca_is_ascii {
+        // Pure ASCII names must have high edit similarity (>= 0.72) or share a meaningful token
+        if sim >= 0.72 {
+            return sim;
+        }
+        let shared_meaningful_token = sa_tokens
+            .iter()
+            .any(|t| t.len() >= 3 && ca_tokens.contains(t));
+        if shared_meaningful_token && sim >= 0.55 {
+            return sim;
+        }
+        return 0.0;
+    }
+
+    // Non-ASCII (CJK / Japanese / Korean) handles Traditional/Simplified variants like 周杰倫 vs 周杰伦 (0.67)
+    if sim >= 0.55 {
+        sim
+    } else {
+        0.0
+    }
+}
+
+/// Score a candidate Apple Music track against a source track (0.0..=100.0).
+///
+/// Weighting prioritizes Title (48) + Artist (40) = 88 pts, with Duration (8) + Album (4)
+/// as secondary signals, plus hard rejection gates when core title or artist does not match.
 pub fn score_candidate(source: &SourceTrack, candidate: &AppleTrack) -> (f64, String) {
     let mut notes: Vec<String> = Vec::new();
+    let mut hard_reject = false;
 
     let src_title_full = normalize_text(&source.name, false);
     let cand_title_full = normalize_text(&candidate.name, false);
@@ -253,11 +323,12 @@ pub fn score_candidate(source: &SourceTrack, candidate: &AppleTrack) -> (f64, St
     }
 
     let title_sim = similarity(&src_title_full, &cand_title_full).max(base_title_sim);
-    let mut score = title_sim * 50.0;
+    let mut score = title_sim * 48.0;
 
-    // Heavily penalize unrelated core titles (e.g. "像个孩子 (Live)" vs "大桥上 (LIVE)").
-    if !src_title_base.is_empty() && !cand_title_base.is_empty() && base_title_sim < 0.30 {
-        score -= 35.0;
+    // Hard-reject unrelated core titles (e.g. "像个孩子 (Live)" vs "大桥上 (LIVE)").
+    if !src_title_base.is_empty() && !cand_title_base.is_empty() && base_title_sim < 0.45 {
+        hard_reject = true;
+        score -= 40.0;
         notes.push("歌名不匹配".to_string());
     }
 
@@ -271,11 +342,12 @@ pub fn score_candidate(source: &SourceTrack, candidate: &AppleTrack) -> (f64, St
         }
     }
 
-    // Artist matching (up to 30 pts)
+    // Artist matching (up to 40 pts) with strict hard-rejection when artists do not match
     let src_artists: Vec<String> = source
         .artists
         .iter()
-        .map(|a| normalize_text(a, false))
+        .flat_map(|a| split_artists(a))
+        .map(|a| normalize_text(&a, false))
         .filter(|a| !a.is_empty())
         .collect();
     let cand_artists: Vec<String> = split_artists(&candidate.artist)
@@ -290,49 +362,48 @@ pub fn score_candidate(source: &SourceTrack, candidate: &AppleTrack) -> (f64, St
         for sa in &src_artists {
             let mut best_a = cand_artists
                 .iter()
-                .map(|ca| similarity(sa, ca))
+                .map(|ca| artist_pair_similarity(sa, ca))
                 .fold(0.0_f64, f64::max);
-            if cand_artist_joined.contains(sa.as_str()) || sa.contains(cand_artist_joined.as_str())
-            {
-                best_a = best_a.max(0.92);
-            }
+            best_a = best_a.max(artist_pair_similarity(sa, &cand_artist_joined));
             matched_scores.push(best_a);
         }
-        let mut artist_sim = matched_scores.iter().copied().fold(0.0_f64, f64::max);
+        let max_artist_sim = matched_scores.iter().copied().fold(0.0_f64, f64::max);
+        let mut artist_sim = max_artist_sim;
         if matched_scores.len() > 1 {
             let avg_sim: f64 = matched_scores.iter().sum::<f64>() / matched_scores.len() as f64;
-            artist_sim = artist_sim * 0.65 + avg_sim * 0.35;
+            artist_sim = max_artist_sim * 0.70 + avg_sim * 0.30;
         }
-        score += artist_sim * 30.0;
-        if artist_sim < 0.35 {
-            score -= 30.0;
+        score += artist_sim * 40.0;
+        if max_artist_sim < 0.55 {
+            hard_reject = true;
+            score -= 40.0;
             notes.push("歌手不匹配".to_string());
         }
     }
 
-    // Duration matching (up to 15 pts)
+    // Duration matching (up to 8 pts — secondary signal only)
     if source.duration_ms > 0 && candidate.duration_ms > 0 {
         let diff_sec = (source.duration_ms - candidate.duration_ms).abs() as f64 / 1000.0;
         if diff_sec <= 2.5 {
-            score += 15.0;
+            score += 8.0;
         } else if diff_sec <= 6.0 {
-            score += 10.0;
+            score += 5.0;
         } else if diff_sec <= 12.0 {
-            score += 4.0;
+            score += 2.0;
         } else if diff_sec <= 25.0 {
             score -= 5.0;
             notes.push(format!("时长差{diff_sec:.0}s"));
         } else {
-            score -= 18.0;
+            score -= 15.0;
             notes.push(format!("时长差{diff_sec:.0}s"));
         }
     }
 
-    // Album matching (up to 5 pts)
+    // Album matching (up to 4 pts — secondary signal only)
     let src_album = normalize_text(&source.album, true);
     let cand_album = normalize_text(&candidate.album, true);
     if !src_album.is_empty() && !cand_album.is_empty() {
-        score += similarity(&src_album, &cand_album) * 5.0;
+        score += similarity(&src_album, &cand_album) * 4.0;
     }
 
     // Version keyword protection
@@ -356,6 +427,11 @@ pub fn score_candidate(source: &SourceTrack, candidate: &AppleTrack) -> (f64, St
     if !missing_tags.is_empty() {
         score -= 10.0;
         notes.push(format!("缺少版本词:{}", missing_tags.join(",")));
+    }
+
+    // Hard rejection cap: completely mismatched title or artist can never pass match threshold
+    if hard_reject {
+        score = score.min(25.0);
     }
 
     let clamped = score.clamp(0.0, 100.0);
@@ -595,6 +671,17 @@ impl SongMatcher {
     }
 
     pub async fn match_all(&mut self, sources: &[SourceTrack]) -> Result<Vec<MatchResult>> {
+        self.match_all_with_progress(sources, |_, _, _| {}).await
+    }
+
+    pub async fn match_all_with_progress<F>(
+        &mut self,
+        sources: &[SourceTrack],
+        mut on_progress: F,
+    ) -> Result<Vec<MatchResult>>
+    where
+        F: FnMut(usize, usize, &MatchResult),
+    {
         let total = sources.len();
         let mut results = Vec::with_capacity(total);
         for (i, source) in sources.iter().enumerate() {
@@ -626,6 +713,7 @@ impl SongMatcher {
                     res.note
                 ));
             }
+            on_progress(idx, total, &res);
             results.push(res);
             if idx % 10 == 0 {
                 self.save_cache();

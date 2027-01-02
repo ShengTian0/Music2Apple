@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::{Local, NaiveDateTime};
@@ -9,11 +9,14 @@ use tokio::sync::{Notify, RwLock};
 use crate::config::{load_config, save_env_updates, Config, PublicConfig};
 use crate::error::{AppError, Result};
 use crate::logging::{LogBuffer, LogEntry};
-use crate::models::{CheckReport, PlaylistSummary, SyncReport, SyncState};
+use crate::models::{CheckReport, FavoriteSyncReport, PlaylistSummary, SyncReport, SyncState};
 use crate::netease::NetEaseClient;
 use crate::qqmusic::QQMusicClient;
 use crate::scheduler::{compute_next_run, evaluate_auto_sync, parse_hhmm};
-use crate::sync::{load_state, run_check_report, run_import_playlist_report, run_sync_report};
+use crate::sync::{
+    load_state, run_check_report, run_import_playlist_report_with_progress,
+    run_sync_favorites_report, run_sync_report_with_progress, LiveMatchHandle, LiveMatchState,
+};
 
 /// Request payload for updating `.env` settings from Web/Desktop UI.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -51,6 +54,8 @@ pub struct ConfigUpdatePayload {
     #[serde(default)]
     pub auto_sync_time: Option<String>,
     #[serde(default)]
+    pub auto_sync_favorites: Option<bool>,
+    #[serde(default)]
     pub web_access_token: Option<String>,
     #[serde(default)]
     pub clear_web_access_token: bool,
@@ -86,6 +91,7 @@ pub struct StatusSnapshot {
     pub last_error: String,
     pub last_check: Option<CheckReport>,
     pub last_sync_report: Option<SyncReport>,
+    pub last_favorites_report: Option<FavoriteSyncReport>,
     pub playlists: Vec<PlaylistSummary>,
     pub state: SyncState,
     pub next_auto_run: String,
@@ -100,6 +106,7 @@ struct ControllerState {
     last_error: String,
     last_check: Option<CheckReport>,
     last_sync_report: Option<SyncReport>,
+    last_favorites_report: Option<FavoriteSyncReport>,
     playlists: Vec<PlaylistSummary>,
     attempt_date: String,
     attempts_today: u32,
@@ -110,6 +117,7 @@ struct ControllerState {
 #[derive(Clone)]
 pub struct AppController {
     state: Arc<RwLock<ControllerState>>,
+    live_match: LiveMatchHandle,
     pub logs: LogBuffer,
     shutdown: Arc<Notify>,
 }
@@ -118,8 +126,15 @@ impl AppController {
     pub fn new(logs: LogBuffer) -> Self {
         Self {
             state: Arc::new(RwLock::new(ControllerState::default())),
+            live_match: Arc::new(Mutex::new(LiveMatchState::default())),
             logs,
             shutdown: Arc::new(Notify::new()),
+        }
+    }
+
+    fn clear_live_match(&self) {
+        if let Ok(mut guard) = self.live_match.lock() {
+            *guard = LiveMatchState::default();
         }
     }
 
@@ -269,6 +284,13 @@ impl AppController {
             updates.insert("AUTO_SYNC_TIME".to_string(), trimmed.to_string());
         }
 
+        if let Some(enabled) = payload.auto_sync_favorites {
+            updates.insert(
+                "AUTO_SYNC_FAVORITES".to_string(),
+                if enabled { "true" } else { "false" }.to_string(),
+            );
+        }
+
         if let Some(val) = payload.web_access_token {
             let trimmed = val.trim();
             if !trimmed.is_empty() {
@@ -291,7 +313,9 @@ impl AppController {
                 st.last_check = None;
                 st.playlists.clear();
                 st.last_sync_report = None;
+                st.last_favorites_report = None;
                 st.last_error.clear();
+                self.clear_live_match();
                 let label = if updates.get("APP_MODE").map(String::as_str) == Some("qq") {
                     "QQmusic2Apple（QQ音乐模式）"
                 } else {
@@ -417,6 +441,37 @@ impl AppController {
         let sync_state = load_state(cfg.active_state_file());
         let next_auto_run = self.compute_next_run_text(&cfg);
         let st = self.state.read().await;
+        let is_match_action = matches!(
+            st.current_action.as_str(),
+            "sync" | "dry_run" | "auto_sync" | "import_playlist" | "import_dry_run"
+        );
+        let effective_sync_report = if st.running && is_match_action {
+            let live_snap = self.live_match.lock().ok().and_then(|g| {
+                if g.total > 0 {
+                    let matched = g.rows.iter().filter(|r| r.matched).count();
+                    let missed = g.rows.len().saturating_sub(matched);
+                    Some(SyncReport {
+                        skipped: false,
+                        dry_run: g.dry_run,
+                        date: Local::now().format("%Y-%m-%d").to_string(),
+                        playlist_name: g.playlist_name.clone(),
+                        playlist_id: String::new(),
+                        source_playlist_id: None,
+                        source_playlist_name: None,
+                        source_count: g.total,
+                        matched_count: matched,
+                        missed_count: missed,
+                        deleted_count: 0,
+                        results: g.rows.clone(),
+                    })
+                } else {
+                    None
+                }
+            });
+            live_snap.or_else(|| st.last_sync_report.clone())
+        } else {
+            st.last_sync_report.clone()
+        };
         StatusSnapshot {
             app_mode: if cfg.is_qq_mode() {
                 "qq".to_string()
@@ -427,7 +482,8 @@ impl AppController {
             current_action: st.current_action.clone(),
             last_error: st.last_error.clone(),
             last_check: st.last_check.clone(),
-            last_sync_report: st.last_sync_report.clone(),
+            last_sync_report: effective_sync_report,
+            last_favorites_report: st.last_favorites_report.clone(),
             playlists: st.playlists.clone(),
             state: sync_state,
             next_auto_run,
@@ -467,11 +523,14 @@ impl AppController {
         if !self.try_acquire_task(action).await {
             return false;
         }
+        self.clear_live_match();
         let me = self.clone();
         let action_owned = action.to_string();
         tokio::spawn(async move {
             let cfg = me.get_config();
-            let result = run_sync_report(&cfg, dry_run, force, &me.logs).await;
+            let result =
+                run_sync_report_with_progress(&cfg, dry_run, force, &me.logs, Some(&me.live_match))
+                    .await;
             let mut st = me.state.write().await;
             match result {
                 Ok(report) => {
@@ -482,6 +541,7 @@ impl AppController {
                     st.last_error = exc.to_string();
                 }
             }
+            me.clear_live_match();
             st.running = false;
             st.current_action.clear();
         });
@@ -537,16 +597,18 @@ impl AppController {
         if !self.try_acquire_task(action).await {
             return false;
         }
+        self.clear_live_match();
         let me = self.clone();
         tokio::spawn(async move {
             let cfg = me.get_config();
-            let result = run_import_playlist_report(
+            let result = run_import_playlist_report_with_progress(
                 &cfg,
                 &playlist_ref,
                 &target_name,
                 dry_run,
                 replace_existing,
                 &me.logs,
+                Some(&me.live_match),
             )
             .await;
             let mut st = me.state.write().await;
@@ -556,6 +618,36 @@ impl AppController {
                 }
                 Err(exc) => {
                     me.logs.error(format!("导入歌单失败: {exc}"));
+                    st.last_error = exc.to_string();
+                }
+            }
+            me.clear_live_match();
+            st.running = false;
+            st.current_action.clear();
+        });
+        true
+    }
+
+    pub async fn start_sync_favorites(&self, dry_run: bool) -> bool {
+        let action = if dry_run {
+            "sync_favorites_dry"
+        } else {
+            "sync_favorites"
+        };
+        if !self.try_acquire_task(action).await {
+            return false;
+        }
+        let me = self.clone();
+        tokio::spawn(async move {
+            let cfg = me.get_config();
+            let result = run_sync_favorites_report(&cfg, dry_run, None, &me.logs).await;
+            let mut st = me.state.write().await;
+            match result {
+                Ok(report) => {
+                    st.last_favorites_report = Some(report);
+                }
+                Err(exc) => {
+                    me.logs.error(format!("回传已喜爱歌曲失败: {exc}"));
                     st.last_error = exc.to_string();
                 }
             }

@@ -1,6 +1,18 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+/// Live per-track matching progress shared with the UI while a sync/import task is running.
+#[derive(Debug, Clone, Default)]
+pub struct LiveMatchState {
+    pub total: usize,
+    pub playlist_name: String,
+    pub dry_run: bool,
+    pub rows: Vec<SerializedMatchRow>,
+}
+
+pub type LiveMatchHandle = Arc<Mutex<LiveMatchState>>;
 
 use chrono::Local;
 use sha2::{Digest, Sha256};
@@ -11,8 +23,9 @@ use crate::error::{AppError, Result};
 use crate::logging::LogBuffer;
 use crate::matcher::SongMatcher;
 use crate::models::{
-    AppleCheckInfo, CheckReport, MatchResult, NetEaseCheckInfo, SerializedMatchRow, SyncReport,
-    SyncState,
+    AppleCheckInfo, CheckReport, FavoriteSyncReport, FavoriteSyncRow, FavoritesLedger, MatchResult,
+    NetEaseCheckInfo, SerializedMatchRow, SyncReport, SyncState, SyncedPlaylistLedgerEntry,
+    SyncedTrackRef,
 };
 use crate::netease::NetEaseClient;
 use crate::qqmusic::QQMusicClient;
@@ -36,6 +49,104 @@ pub fn save_state(state_file: &Path, state: &SyncState) -> Result<()> {
     let text = serde_json::to_string_pretty(state)?;
     fs::write(state_file, text)?;
     Ok(())
+}
+
+/// Load persisted favorites ledger (`favorites_ledger.json`).
+pub fn load_favorites_ledger(ledger_file: &Path) -> FavoritesLedger {
+    if !ledger_file.exists() {
+        return FavoritesLedger::default();
+    }
+    let Ok(raw) = fs::read_to_string(ledger_file) else {
+        return FavoritesLedger::default();
+    };
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+/// Persist favorites ledger (`favorites_ledger.json`).
+pub fn save_favorites_ledger(ledger_file: &Path, ledger: &FavoritesLedger) -> Result<()> {
+    if let Some(parent) = ledger_file.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let text = serde_json::to_string_pretty(ledger)?;
+    fs::write(ledger_file, text)?;
+    Ok(())
+}
+
+/// Record a newly created Apple Music playlist and its exact `apple_song_id -> source_track`
+/// mapping in `favorites_ledger.json`.
+pub fn record_synced_playlist(
+    cfg: &Config,
+    apple_playlist_id: &str,
+    playlist_name: &str,
+    results: &[MatchResult],
+) {
+    let mut ledger = load_favorites_ledger(&cfg.favorites_ledger_file);
+    let source_mode = if cfg.is_qq_mode() { "qq" } else { "netease" }.to_string();
+    let mut tracks = HashMap::new();
+    for r in results {
+        if let Some(ref apple) = r.matched {
+            tracks.insert(
+                apple.song_id.clone(),
+                SyncedTrackRef {
+                    track_id: r.source.track_id.clone(),
+                    song_mid: r.source.song_mid.clone(),
+                    name: r.source.name.clone(),
+                    artist: r.source.artist_display(),
+                },
+            );
+        }
+    }
+    ledger.playlists.insert(
+        apple_playlist_id.to_string(),
+        SyncedPlaylistLedgerEntry {
+            apple_playlist_id: apple_playlist_id.to_string(),
+            playlist_name: playlist_name.to_string(),
+            source_mode,
+            updated_at: Local::now().format("%Y-%m-%dT%H:%M:%S").to_string(),
+            tracks,
+        },
+    );
+    let _ = save_favorites_ledger(&cfg.favorites_ledger_file, &ledger);
+}
+
+/// Build a fallback reverse map (`apple_song_id -> SyncedTrackRef`) from `match_cache.json`
+/// so playlists created before `favorites_ledger.json` existed can still be reverse-synced.
+fn load_reverse_match_cache(cfg: &Config) -> HashMap<String, SyncedTrackRef> {
+    let mut rev = HashMap::new();
+    let Ok(raw) = fs::read_to_string(&cfg.match_cache_file) else {
+        return rev;
+    };
+    let Ok(map) = serde_json::from_str::<HashMap<String, serde_json::Value>>(&raw) else {
+        return rev;
+    };
+    for (cache_key, val) in map {
+        let Some((_, track_id)) = cache_key.split_once(':') else {
+            continue;
+        };
+        let Some(song_id) = val.get("song_id").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        if song_id.is_empty() || track_id.is_empty() {
+            continue;
+        }
+        let name = val
+            .get("name")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        let artist = val
+            .get("artist")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        rev.entry(song_id.to_string()).or_insert(SyncedTrackRef {
+            track_id: track_id.to_string(),
+            song_mid: String::new(),
+            name,
+            artist,
+        });
+    }
+    rev
 }
 
 /// Compute the 16-hex-char SHA-256 fingerprint of ordered track IDs.
@@ -194,6 +305,17 @@ pub async fn run_sync_report(
     force: bool,
     log: &LogBuffer,
 ) -> Result<SyncReport> {
+    run_sync_report_with_progress(cfg, dry_run, force, log, None).await
+}
+
+/// Run a daily recommend sync (or dry-run), streaming each matched track to `live` if provided.
+pub async fn run_sync_report_with_progress(
+    cfg: &Config,
+    dry_run: bool,
+    force: bool,
+    log: &LogBuffer,
+    live: Option<&LiveMatchHandle>,
+) -> Result<SyncReport> {
     let today_str = Local::now().format("%Y-%m-%d").to_string();
     let is_qq = cfg.is_qq_mode();
     let playlist_name = cfg.active_playlist_name().to_string();
@@ -266,7 +388,24 @@ pub async fn run_sync_report(
         log.clone(),
     );
 
-    let results = matcher.match_all(&source_tracks).await?;
+    if let Some(handle) = live {
+        if let Ok(mut guard) = handle.lock() {
+            guard.total = source_tracks.len();
+            guard.playlist_name = playlist_name.clone();
+            guard.dry_run = dry_run;
+            guard.rows.clear();
+        }
+    }
+
+    let results = matcher
+        .match_all_with_progress(&source_tracks, |idx, _total, res| {
+            if let Some(handle) = live {
+                if let Ok(mut guard) = handle.lock() {
+                    guard.rows.push(SerializedMatchRow::from_match(idx, res));
+                }
+            }
+        })
+        .await?;
     let matched_ids = dedupe_keep_order(
         results
             .iter()
@@ -318,26 +457,63 @@ pub async fn run_sync_report(
         format!("{base_desc} | {stats_suffix}")
     };
 
-    let mut old_ids: BTreeSet<String> = apple
-        .find_playlists_by_name(&playlist_name)
-        .await?
-        .into_iter()
-        .filter_map(|pl| pl.get("id").and_then(|v| v.as_str()).map(ToOwned::to_owned))
-        .collect();
-    if !state.playlist_id.trim().is_empty() {
-        old_ids.insert(state.playlist_id.trim().to_string());
+    let library_pls = apple.list_library_playlists().await?;
+    let mut existing_ids: HashSet<String> = HashSet::new();
+    let mut old_ids: BTreeSet<String> = BTreeSet::new();
+    for pl in &library_pls {
+        if let Some(pid) = pl.get("id").and_then(|v| v.as_str()) {
+            existing_ids.insert(pid.to_string());
+            let name = pl
+                .pointer("/attributes/name")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .trim();
+            if name == playlist_name.trim() {
+                old_ids.insert(pid.to_string());
+            }
+        }
+    }
+    let state_pid = state.playlist_id.trim();
+    if !state_pid.is_empty() && existing_ids.contains(state_pid) {
+        old_ids.insert(state_pid.to_string());
     }
 
     // Create first, delete old only after success!
     let new_playlist_id = apple
         .create_playlist_with_tracks(&playlist_name, &matched_ids, &description)
         .await?;
+    record_synced_playlist(cfg, &new_playlist_id, &playlist_name, &results);
 
     old_ids.remove(&new_playlist_id);
+    if cfg.auto_sync_favorites && !old_ids.is_empty() {
+        let old_vec: Vec<String> = old_ids.iter().cloned().collect();
+        log.info("删旧歌单前自动扫描旧歌单内的「已喜爱」歌曲并回传...");
+        match run_sync_favorites_report(cfg, false, Some(&old_vec), log).await {
+            Ok(fav_report) => {
+                if fav_report.synced_count > 0 {
+                    log.info(format!(
+                        "删旧前已自动回传 {} 首喜爱歌曲到{}「我喜欢」。",
+                        fav_report.synced_count,
+                        if is_qq { "QQ音乐" } else { "网易云" }
+                    ));
+                }
+            }
+            Err(exc) => {
+                log.warn(format!("删旧前自动回传喜爱歌曲失败（不影响继续更新歌单）: {exc}"));
+            }
+        }
+    }
+
     let mut deleted_count = 0usize;
     for old_id in old_ids {
         match apple.delete_playlist(&old_id).await {
-            Ok(true) => deleted_count += 1,
+            Ok(true) => {
+                deleted_count += 1;
+                let mut ledger = load_favorites_ledger(&cfg.favorites_ledger_file);
+                if ledger.playlists.remove(&old_id).is_some() {
+                    let _ = save_favorites_ledger(&cfg.favorites_ledger_file, &ledger);
+                }
+            }
             Ok(false) => {}
             Err(exc) => {
                 log.error(format!(
@@ -391,6 +567,28 @@ pub async fn run_import_playlist_report(
     replace_existing: bool,
     log: &LogBuffer,
 ) -> Result<SyncReport> {
+    run_import_playlist_report_with_progress(
+        cfg,
+        playlist_ref,
+        target_name,
+        dry_run,
+        replace_existing,
+        log,
+        None,
+    )
+    .await
+}
+
+/// Import a specific NetEase or QQ Music playlist, streaming each matched track to `live` if provided.
+pub async fn run_import_playlist_report_with_progress(
+    cfg: &Config,
+    playlist_ref: &str,
+    target_name: &str,
+    dry_run: bool,
+    replace_existing: bool,
+    log: &LogBuffer,
+    live: Option<&LiveMatchHandle>,
+) -> Result<SyncReport> {
     let today_str = Local::now().format("%Y-%m-%d").to_string();
     let is_qq = cfg.is_qq_mode();
     let source_label = if is_qq { "QQ音乐" } else { "网易云" };
@@ -431,7 +629,24 @@ pub async fn run_import_playlist_report(
         log.clone(),
     );
 
-    let results = matcher.match_all(&detail.tracks).await?;
+    if let Some(handle) = live {
+        if let Ok(mut guard) = handle.lock() {
+            guard.total = detail.tracks.len();
+            guard.playlist_name = final_name.clone();
+            guard.dry_run = dry_run;
+            guard.rows.clear();
+        }
+    }
+
+    let results = matcher
+        .match_all_with_progress(&detail.tracks, |idx, _total, res| {
+            if let Some(handle) = live {
+                if let Ok(mut guard) = handle.lock() {
+                    guard.rows.push(SerializedMatchRow::from_match(idx, res));
+                }
+            }
+        })
+        .await?;
     let matched_ids = dedupe_keep_order(
         results
             .iter()
@@ -493,13 +708,20 @@ pub async fn run_import_playlist_report(
     let new_playlist_id = apple
         .create_playlist_with_tracks(&final_name, &matched_ids, &description)
         .await?;
+    record_synced_playlist(cfg, &new_playlist_id, &final_name, &results);
 
     let mut deleted_count = 0usize;
     if replace_existing {
         old_ids.remove(&new_playlist_id);
         for old_id in old_ids {
             match apple.delete_playlist(&old_id).await {
-                Ok(true) => deleted_count += 1,
+                Ok(true) => {
+                    deleted_count += 1;
+                    let mut ledger = load_favorites_ledger(&cfg.favorites_ledger_file);
+                    if ledger.playlists.remove(&old_id).is_some() {
+                        let _ = save_favorites_ledger(&cfg.favorites_ledger_file, &ledger);
+                    }
+                }
                 Ok(false) => {}
                 Err(exc) => {
                     log.error(format!("删除旧同名歌单 {old_id} 失败: {exc}"));
@@ -531,5 +753,237 @@ pub async fn run_import_playlist_report(
         missed_count,
         deleted_count,
         results: serialized,
+    })
+}
+
+/// Scan Music2Apple-created playlists in Apple Music for tracks marked as Favorite (`inFavorites`),
+/// and sync them back to NetEase Cloud Music or QQ Music "我喜欢" (incremental, append-only).
+pub async fn run_sync_favorites_report(
+    cfg: &Config,
+    dry_run: bool,
+    only_playlist_ids: Option<&[String]>,
+    log: &LogBuffer,
+) -> Result<FavoriteSyncReport> {
+    let is_qq = cfg.is_qq_mode();
+    let source_mode = if is_qq { "qq" } else { "netease" }.to_string();
+    let source_label = if is_qq { "QQ音乐" } else { "网易云" };
+
+    log.info(format!(
+        "开始扫描 Apple Music 中由 Music2Apple 创建的{source_label}歌单「已喜爱」曲目 (dry_run={dry_run})..."
+    ));
+
+    let apple = AppleMusicClient::new(
+        &cfg.apple_media_user_token,
+        &cfg.apple_storefront,
+        &cfg.apple_developer_token,
+        Some(cfg.dev_token_cache_file.clone()),
+        cfg.request_delay,
+        20,
+        log.clone(),
+    );
+
+    let mut ledger = load_favorites_ledger(&cfg.favorites_ledger_file);
+    let reverse_cache = load_reverse_match_cache(cfg);
+
+    // Build list of (apple_playlist_id, playlist_name) to scan
+    let mut targets: Vec<(String, String)> = Vec::new();
+    let mut seen_pids: HashSet<String> = HashSet::new();
+
+    if let Some(filter_ids) = only_playlist_ids {
+        for pid in filter_ids {
+            if seen_pids.insert(pid.clone()) {
+                let name = ledger
+                    .playlists
+                    .get(pid)
+                    .map(|e| e.playlist_name.clone())
+                    .unwrap_or_else(|| cfg.active_playlist_name().to_string());
+                targets.push((pid.clone(), name));
+            }
+        }
+    } else {
+        for entry in ledger.playlists.values() {
+            if entry.source_mode == source_mode && seen_pids.insert(entry.apple_playlist_id.clone())
+            {
+                targets.push((entry.apple_playlist_id.clone(), entry.playlist_name.clone()));
+            }
+        }
+        // Also include the active daily playlist (by state or by name) if not yet in ledger
+        let state = load_state(cfg.active_state_file());
+        if !state.playlist_id.trim().is_empty() && seen_pids.insert(state.playlist_id.clone()) {
+            targets.push((state.playlist_id, state.playlist_name));
+        }
+        if let Ok(all_pls) = apple.list_library_playlists().await {
+            let desc_marker = if is_qq { "由QQ音乐" } else { "由网易云音乐" };
+            let target_name = cfg.active_playlist_name();
+            for pl in all_pls {
+                let Some(pid) = pl.get("id").and_then(|v| v.as_str()) else {
+                    continue;
+                };
+                let pname = pl
+                    .pointer("/attributes/name")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default();
+                let desc = pl
+                    .pointer("/attributes/description/standard")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or_default();
+                if (pname == target_name || desc.contains(desc_marker))
+                    && seen_pids.insert(pid.to_string())
+                {
+                    targets.push((pid.to_string(), pname.to_string()));
+                }
+            }
+        }
+    }
+
+    if targets.is_empty() {
+        log.info("未找到可扫描的 Music2Apple 歌单，请先同步或导入至少一个歌单。");
+        return Ok(FavoriteSyncReport {
+            dry_run,
+            source_mode,
+            ..Default::default()
+        });
+    }
+
+    let ncm = NetEaseClient::new(log.clone());
+    let qq = QQMusicClient::new(log.clone());
+
+    let mut rows = Vec::new();
+    let mut favorited_count = 0usize;
+    let mut synced_count = 0usize;
+    let mut already_synced_count = 0usize;
+    let mut unmapped_count = 0usize;
+    let mut failed_count = 0usize;
+    let mut ledger_dirty = false;
+    let mut seen_apple_songs: HashSet<String> = HashSet::new();
+
+    for (pid, pname) in &targets {
+        let fav_tracks = apple.fetch_playlist_favorited_tracks(pid).await?;
+        for fav in fav_tracks {
+            if !fav.song_id.is_empty() && !seen_apple_songs.insert(fav.song_id.clone()) {
+                continue;
+            }
+            favorited_count += 1;
+            let idx = rows.len() + 1;
+
+            let mapped = ledger
+                .playlists
+                .get(pid)
+                .and_then(|e| e.tracks.get(&fav.song_id))
+                .or_else(|| reverse_cache.get(&fav.song_id))
+                .cloned();
+
+            let Some(track_ref) = mapped else {
+                unmapped_count += 1;
+                rows.push(FavoriteSyncRow {
+                    index: idx,
+                    playlist_name: pname.clone(),
+                    apple_song_id: fav.song_id,
+                    source_track_id: String::new(),
+                    name: fav.name,
+                    artist: fav.artist,
+                    status: "unmapped".to_string(),
+                    note: "历史歌单缺少源 ID 映射，下次重新同步/导入后可自动识别".to_string(),
+                });
+                continue;
+            };
+
+            let dedupe_key = format!("{source_mode}:{}", track_ref.track_id);
+            if ledger.synced_keys.contains(&dedupe_key) {
+                already_synced_count += 1;
+                rows.push(FavoriteSyncRow {
+                    index: idx,
+                    playlist_name: pname.clone(),
+                    apple_song_id: fav.song_id,
+                    source_track_id: track_ref.track_id,
+                    name: fav.name,
+                    artist: fav.artist,
+                    status: "already_synced".to_string(),
+                    note: "此前已回传".to_string(),
+                });
+                continue;
+            }
+
+            if dry_run {
+                rows.push(FavoriteSyncRow {
+                    index: idx,
+                    playlist_name: pname.clone(),
+                    apple_song_id: fav.song_id,
+                    source_track_id: track_ref.track_id,
+                    name: fav.name,
+                    artist: fav.artist,
+                    status: "preview".to_string(),
+                    note: format!("待回传至{source_label}「我喜欢」"),
+                });
+                continue;
+            }
+
+            let res = if is_qq {
+                qq.like_song(&track_ref.track_id, &track_ref.song_mid, &cfg.qq_cookie)
+                    .await
+            } else {
+                ncm.like_song(&track_ref.track_id, &cfg.ncm_cookie).await
+            };
+
+            match res {
+                Ok(()) => {
+                    synced_count += 1;
+                    ledger.synced_keys.insert(dedupe_key);
+                    ledger_dirty = true;
+                    log.info(format!(
+                        "♥ 已回传至{source_label}「我喜欢」: {} - {}",
+                        fav.name, fav.artist
+                    ));
+                    rows.push(FavoriteSyncRow {
+                        index: idx,
+                        playlist_name: pname.clone(),
+                        apple_song_id: fav.song_id,
+                        source_track_id: track_ref.track_id,
+                        name: fav.name,
+                        artist: fav.artist,
+                        status: "synced".to_string(),
+                        note: format!("已加入{source_label}「我喜欢」"),
+                    });
+                }
+                Err(exc) => {
+                    failed_count += 1;
+                    log.warn(format!(
+                        "回传喜爱失败 ({} - {}): {exc}",
+                        fav.name, fav.artist
+                    ));
+                    rows.push(FavoriteSyncRow {
+                        index: idx,
+                        playlist_name: pname.clone(),
+                        apple_song_id: fav.song_id,
+                        source_track_id: track_ref.track_id,
+                        name: fav.name,
+                        artist: fav.artist,
+                        status: "failed".to_string(),
+                        note: exc.to_string(),
+                    });
+                }
+            }
+        }
+    }
+
+    if ledger_dirty {
+        let _ = save_favorites_ledger(&cfg.favorites_ledger_file, &ledger);
+    }
+
+    log.info(format!(
+        "喜爱回传扫描完成：共扫描 {} 个歌单，发现已喜爱 {favorited_count} 首，本次回传 {synced_count} 首，已跳过 {already_synced_count} 首，未映射 {unmapped_count} 首，失败 {failed_count} 首。",
+        targets.len()
+    ));
+
+    Ok(FavoriteSyncReport {
+        dry_run,
+        source_mode,
+        scanned_playlists: targets.len(),
+        favorited_count,
+        synced_count,
+        already_synced_count,
+        unmapped_count,
+        failed_count,
+        rows,
     })
 }

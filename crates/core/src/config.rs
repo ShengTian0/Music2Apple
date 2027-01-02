@@ -25,9 +25,11 @@ pub struct Config {
     pub match_cache_file: PathBuf,
     pub state_file: PathBuf,
     pub qq_state_file: PathBuf,
+    pub favorites_ledger_file: PathBuf,
     pub dev_token_cache_file: PathBuf,
     pub auto_sync_enabled: bool,
     pub auto_sync_time: String,
+    pub auto_sync_favorites: bool,
     pub web_access_token: String,
 }
 
@@ -82,9 +84,11 @@ impl Default for Config {
             match_cache_file: root.join("match_cache.json"),
             state_file: root.join("state.json"),
             qq_state_file: root.join("qq_state.json"),
+            favorites_ledger_file: root.join("favorites_ledger.json"),
             dev_token_cache_file: root.join("dev_token_cache.json"),
             auto_sync_enabled: false,
             auto_sync_time: "06:10".to_string(),
+            auto_sync_favorites: true,
             web_access_token: String::new(),
         }
     }
@@ -109,6 +113,7 @@ pub struct PublicConfig {
     pub min_match_score: f64,
     pub auto_sync_enabled: bool,
     pub auto_sync_time: String,
+    pub auto_sync_favorites: bool,
     pub has_web_access_token: bool,
     pub next_auto_run: String,
     pub data_dir: String,
@@ -137,6 +142,7 @@ impl PublicConfig {
             min_match_score: cfg.min_match_score,
             auto_sync_enabled: cfg.auto_sync_enabled,
             auto_sync_time: cfg.auto_sync_time.clone(),
+            auto_sync_favorites: cfg.auto_sync_favorites,
             has_web_access_token: !cfg.web_access_token.is_empty(),
             next_auto_run,
             data_dir: get_app_dir().to_string_lossy().into_owned(),
@@ -510,6 +516,11 @@ pub fn load_config(env_path: Option<&Path>, override_with_file: bool) -> Config 
         match_cache_file: resolve_path(&app_dir, &get_var("MATCH_CACHE_FILE"), "match_cache.json"),
         state_file: resolve_path(&app_dir, &get_var("STATE_FILE"), "state.json"),
         qq_state_file: resolve_path(&app_dir, &get_var("QQ_STATE_FILE"), "qq_state.json"),
+        favorites_ledger_file: resolve_path(
+            &app_dir,
+            &get_var("FAVORITES_LEDGER_FILE"),
+            "favorites_ledger.json",
+        ),
         dev_token_cache_file: resolve_path(
             &app_dir,
             &get_var("DEV_TOKEN_CACHE_FILE"),
@@ -521,6 +532,7 @@ pub fn load_config(env_path: Option<&Path>, override_with_file: bool) -> Config 
         } else {
             auto_time
         },
+        auto_sync_favorites: parse_bool(&get_var("AUTO_SYNC_FAVORITES"), true),
         web_access_token: get_var("WEB_ACCESS_TOKEN").trim().to_string(),
     }
 }

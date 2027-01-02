@@ -1,9 +1,13 @@
+use std::collections::{BTreeSet, HashMap};
+
 use serde::{Deserialize, Serialize};
 
-/// A track fetched from NetEase Cloud Music.
+/// A track fetched from NetEase Cloud Music or QQ Music.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SourceTrack {
     pub track_id: String,
+    #[serde(default)]
+    pub song_mid: String,
     pub name: String,
     pub artists: Vec<String>,
     pub album: String,
@@ -172,4 +176,65 @@ pub struct SyncState {
     pub missed_count: usize,
     #[serde(default)]
     pub updated_at: String,
+}
+
+/// Compact reference mapping an Apple Music song ID back to its original NetEase/QQ track.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SyncedTrackRef {
+    pub track_id: String,
+    #[serde(default)]
+    pub song_mid: String,
+    pub name: String,
+    pub artist: String,
+}
+
+/// Ledger entry recording a playlist created by Music2Apple for reverse-syncing favorites.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SyncedPlaylistLedgerEntry {
+    pub apple_playlist_id: String,
+    pub playlist_name: String,
+    pub source_mode: String,
+    pub updated_at: String,
+    /// Map of `apple_song_id -> SyncedTrackRef`.
+    #[serde(default)]
+    pub tracks: HashMap<String, SyncedTrackRef>,
+}
+
+/// Persisted ledger (`favorites_ledger.json`) of Music2Apple-created playlists & synced favorites.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct FavoritesLedger {
+    /// Map of `apple_playlist_id -> SyncedPlaylistLedgerEntry`.
+    #[serde(default)]
+    pub playlists: HashMap<String, SyncedPlaylistLedgerEntry>,
+    /// Deduplication set of `"{source_mode}:{track_id}"` already liked back on source platform.
+    #[serde(default)]
+    pub synced_keys: BTreeSet<String>,
+}
+
+/// Single row in a favorites reverse-sync report.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FavoriteSyncRow {
+    pub index: usize,
+    pub playlist_name: String,
+    pub apple_song_id: String,
+    pub source_track_id: String,
+    pub name: String,
+    pub artist: String,
+    /// `"synced"` | `"preview"` | `"already_synced"` | `"unmapped"` | `"failed"`
+    pub status: String,
+    pub note: String,
+}
+
+/// Result report of reverse-syncing Apple Music favorites back to NetEase / QQ Music.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct FavoriteSyncReport {
+    pub dry_run: bool,
+    pub source_mode: String,
+    pub scanned_playlists: usize,
+    pub favorited_count: usize,
+    pub synced_count: usize,
+    pub already_synced_count: usize,
+    pub unmapped_count: usize,
+    pub failed_count: usize,
+    pub rows: Vec<FavoriteSyncRow>,
 }

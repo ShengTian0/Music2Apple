@@ -15,8 +15,9 @@ pub use controller::{AppController, ConfigUpdatePayload, StatusSnapshot};
 pub use error::{AppError, Result};
 pub use logging::{LogBuffer, LogEntry, LogLevel};
 pub use models::{
-    AppleCheckInfo, AppleTrack, CheckReport, MatchResult, NetEaseCheckInfo, PlaylistDetail,
-    PlaylistSummary, SerializedMatchRow, SourceTrack, SyncReport, SyncState,
+    AppleCheckInfo, AppleTrack, CheckReport, FavoriteSyncReport, FavoriteSyncRow, FavoritesLedger,
+    MatchResult, NetEaseCheckInfo, PlaylistDetail, PlaylistSummary, SerializedMatchRow,
+    SourceTrack, SyncReport, SyncState, SyncedPlaylistLedgerEntry, SyncedTrackRef,
 };
 
 #[cfg(test)]
@@ -96,6 +97,24 @@ mod tests {
     }
 
     #[test]
+    fn test_md5_and_eapi_encrypt() {
+        use crate::netease::{eapi_encrypt, md5_hex};
+
+        // RFC 1321 standard test vectors
+        assert_eq!(md5_hex(b""), "d41d8cd98f00b204e9800998ecf8427e");
+        assert_eq!(md5_hex(b"abc"), "900150983cd24fb0d6963f7d28e17f72");
+        assert_eq!(
+            md5_hex(b"message digest"),
+            "f96b697d7cb7938d525a2f31aaf161d0"
+        );
+
+        let enc = eapi_encrypt("/api/radio/like", &json!({"trackId": "123", "like": true})).unwrap();
+        assert!(!enc.is_empty());
+        assert_eq!(enc.len() % 32, 0);
+        assert!(enc.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_lowercase()));
+    }
+
+    #[test]
     fn test_find_index_js_paths() {
         let html = r#"<script src="/assets/index~abc123.js"></script><script src="/assets/index~abc123.js"></script>"#;
         assert_eq!(find_index_js_paths(html), vec!["/assets/index~abc123.js"]);
@@ -122,6 +141,7 @@ mod tests {
     fn test_prefers_original_over_instrumental_and_live() {
         let src = SourceTrack {
             track_id: "1".into(),
+            song_mid: String::new(),
             name: "青花瓷".into(),
             artists: vec!["周杰伦".into()],
             album: "我很忙".into(),
@@ -166,6 +186,7 @@ mod tests {
     fn test_rejects_same_title_different_artist() {
         let src = SourceTrack {
             track_id: "1".into(),
+            song_mid: String::new(),
             name: "美人蕉".into(),
             artists: vec!["李琳".into(), "李凯年".into()],
             album: "美人蕉".into(),
@@ -189,6 +210,7 @@ mod tests {
     fn test_rejects_different_title_same_artist_and_live() {
         let src = SourceTrack {
             track_id: "1".into(),
+            song_mid: String::new(),
             name: "像个孩子 (Live)".into(),
             artists: vec!["汪峰".into()],
             album: "巡回演唱会".into(),
@@ -212,6 +234,7 @@ mod tests {
     fn test_rejects_single_char_substring_title_match() {
         let src = SourceTrack {
             track_id: "1".into(),
+            song_mid: String::new(),
             name: "爱你的方式 (Live)".into(),
             artists: vec!["汪峰".into()],
             album: "巡回演唱会".into(),
@@ -480,6 +503,20 @@ mod tests {
     }
 
     #[test]
+    fn test_sha1_and_qq_zzc_sign() {
+        use crate::qqmusic::{compute_qq_zzc_sign, sha1_digest};
+
+        let to_hex = |b: [u8; 20]| b.iter().map(|x| format!("{x:02x}")).collect::<String>();
+        assert_eq!(to_hex(sha1_digest(b"")), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+        assert_eq!(to_hex(sha1_digest(b"abc")), "a9993e364706816aba3e25717850c26c9cd0d89d");
+
+        let sign = compute_qq_zzc_sign(r#"{"comm":{"ct":24}}"#);
+        assert!(sign.starts_with("zzc"));
+        assert!(sign.len() >= 30);
+        assert!(sign.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()));
+    }
+
+    #[test]
     fn test_qq_playlist_id_and_daily30_extraction() {
         use crate::qqmusic::{extract_daily_30_playlist_id, parse_qq_playlist_id_sync, parse_qq_song};
 
@@ -525,5 +562,111 @@ mod tests {
         assert_eq!(song.artists, vec!["周杰伦"]);
         assert_eq!(song.album, "叶惠美");
         assert_eq!(song.duration_ms, 269_000);
+    }
+
+    #[test]
+    fn test_rejects_unrelated_ascii_artists_same_title() {
+        // Case 1: "Never Fall" - 油壶 / Siqe / Haze / Mking / Jasr vs Aurede & Arkins
+        let src1 = SourceTrack {
+            track_id: "1".into(),
+            song_mid: String::new(),
+            name: "Never Fall".into(),
+            artists: vec![
+                "油壶".into(),
+                "Siqe".into(),
+                "Haze".into(),
+                "Mking".into(),
+                "Jasr".into(),
+            ],
+            album: "Never Fall".into(),
+            duration_ms: 210_000,
+            reason: String::new(),
+        };
+        let cand1 = AppleTrack {
+            song_id: "a1".into(),
+            name: "Never Fall (Radio Edit)".into(),
+            artist: "Aurede & Arkins".into(),
+            album: "Never Fall".into(),
+            duration_ms: 210_500,
+            url: String::new(),
+        };
+        let (s1, n1) = score_candidate(&src1, &cand1);
+        assert!(s1 <= 25.0, "expected hard reject <=25, got {s1} ({n1})");
+        assert!(n1.contains("歌手不匹配"));
+
+        // Case 2: "Feeling" - BB Diamond vs BIGBANG
+        let src2 = SourceTrack {
+            track_id: "2".into(),
+            song_mid: String::new(),
+            name: "Feeling".into(),
+            artists: vec!["BB Diamond".into()],
+            album: "Feeling".into(),
+            duration_ms: 200_000,
+            reason: String::new(),
+        };
+        let cand2 = AppleTrack {
+            song_id: "a2".into(),
+            name: "Feeling".into(),
+            artist: "BIGBANG".into(),
+            album: "ALIVE".into(),
+            duration_ms: 214_000,
+            url: String::new(),
+        };
+        let (s2, n2) = score_candidate(&src2, &cand2);
+        assert!(s2 <= 25.0, "expected hard reject <=25, got {s2} ({n2})");
+        assert!(n2.contains("歌手不匹配"));
+    }
+
+    #[test]
+    fn test_favorites_ledger_roundtrip_and_dedupe() {
+        use crate::models::MatchResult;
+        use crate::sync::{load_favorites_ledger, record_synced_playlist, save_favorites_ledger};
+
+        let dir = TempDir::new().unwrap();
+        let ledger_path = dir.path().join("favorites_ledger.json");
+        let cfg = Config {
+            app_mode: "netease".into(),
+            favorites_ledger_file: ledger_path.clone(),
+            ..Default::default()
+        };
+
+        let m = MatchResult {
+            source: SourceTrack {
+                track_id: "12345".into(),
+                song_mid: "001ABC".into(),
+                name: "晴天".into(),
+                artists: vec!["周杰伦".into()],
+                album: "叶惠美".into(),
+                duration_ms: 269_000,
+                reason: String::new(),
+            },
+            matched: Some(AppleTrack {
+                song_id: "apple_999".into(),
+                name: "晴天".into(),
+                artist: "周杰伦".into(),
+                album: "叶惠美".into(),
+                duration_ms: 269_000,
+                url: String::new(),
+            }),
+            score: 99.0,
+            from_cache: false,
+            note: String::new(),
+        };
+
+        record_synced_playlist(&cfg, "p.test123", "网易云每日推荐", &[m]);
+
+        let mut ledger = load_favorites_ledger(&ledger_path);
+        assert_eq!(ledger.playlists.len(), 1);
+        let entry = ledger.playlists.get("p.test123").unwrap();
+        assert_eq!(entry.source_mode, "netease");
+        assert_eq!(entry.playlist_name, "网易云每日推荐");
+        let tref = entry.tracks.get("apple_999").unwrap();
+        assert_eq!(tref.track_id, "12345");
+        assert_eq!(tref.song_mid, "001ABC");
+
+        ledger.synced_keys.insert("netease:12345".into());
+        save_favorites_ledger(&ledger_path, &ledger).unwrap();
+        let reloaded = load_favorites_ledger(&ledger_path);
+        assert!(reloaded.synced_keys.contains("netease:12345"));
     }
 }

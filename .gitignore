@@ -4,6 +4,8 @@
 __pycache__/
 *.pyc
 state.json
+qq_state.json
+favorites_ledger.json
 match_cache.json
 dev_token_cache.json
 *.log
